@@ -324,6 +324,60 @@ test('recovery attempts are rate limited', async () => {
   await a.json('recover', body, 429)
 })
 
+test('page groups share a design and keep each person on their own page', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Design team' })
+  assert.equal(group.name, 'Design team')
+  const mia = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: {
+      name: 'Mia Chen',
+      role: 'Designer',
+      location: 'Brooklyn',
+      linkTitle: 'Portfolio',
+      link: 'https://example.com/mia',
+    },
+  })
+  const jay = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: { name: 'Jay Ellis', role: 'Producer', location: 'Los Angeles' },
+  })
+  const miaPage = mia.pages[0]
+  const profile = (page) => page.content.blocks.find((block) => block.type === 'profile')
+  assert.equal(miaPage.groupId, group.id)
+  assert.equal(profile(miaPage).title, 'Mia Chen')
+  assert.equal(profile(miaPage).description, 'Designer · Brooklyn')
+  const link = miaPage.content.blocks.find((block) => block.type === 'link')
+  assert.equal(link.title, 'Portfolio')
+  assert.equal(link.url, 'https://example.com/mia')
+  assert.equal(miaPage.content.style.bg, jay.pages[0].content.style.bg)
+  await owner.json(`pages/${miaPage.id}`, { content: { blocks: [] } }, 409)
+  const next = structuredClone(group.content)
+  next.style = { ...next.style, bg: '#123456' }
+  const saved = await owner.json(`groups/${group.id}`, { content: next })
+  assert.equal(saved.pages.length, 2)
+  for (const page of saved.pages) assert.equal(page.content.style.bg, '#123456')
+  await owner.json(`pages/${miaPage.id}`, { action: 'publish' })
+  const published = await visitor.json(`public/${miaPage.slug}`)
+  assert.equal(published.content.style.bg, '#123456')
+  assert.equal(profile(published).description, 'Designer · Brooklyn')
+  next.style = { ...next.style, bg: '#abcdef' }
+  await owner.json(`groups/${group.id}`, { content: next })
+  assert.equal((await visitor.json(`public/${miaPage.slug}`)).content.style.bg, '#123456')
+  const live = (await owner.json('me')).pages.find((page) => page.id === miaPage.id)
+  assert.equal(live.unpublishedChanges, true)
+  await owner.json(`groups/${group.id}`, { action: 'remove', pageId: jay.pages[0].id })
+  assert.equal((await owner.json('me')).pages.some((page) => page.id === jay.pages[0].id), false)
+  await owner.json(`groups/${group.id}`, { action: 'delete' })
+  const after = await owner.json('me')
+  assert.equal(after.groups.some((item) => item.id === group.id), false)
+  const kept = after.pages.find((page) => page.id === miaPage.id)
+  assert.equal(kept.groupId, undefined)
+  assert.equal((await visitor.json(`public/${miaPage.slug}`)).title, 'Mia Chen')
+})
+
 test('a legacy workspace document splits on the next read', async () => {
   const id = randomUUID()
   const pageId = randomUUID()

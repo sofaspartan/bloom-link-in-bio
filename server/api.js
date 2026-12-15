@@ -1,6 +1,7 @@
 import { ZodError } from 'zod'
 import { account, accountRoutes, authenticate } from './account.js'
 import { assetResponse, deleteAsset, maxFile, upload } from './media.js'
+import { editGroup, listGroups } from './groups.js'
 import { editPage, getStats, logEvent, publicPage, withTotals } from './pages.js'
 import { local } from './store.js'
 import { assemble, ApiError, check, rateLimit } from './workspace.js'
@@ -44,7 +45,12 @@ async function dispatch(request, ip) {
       if (!record)
         return Response.json({ user: null, pages: [], media: [], ...(guestDisabled && { guestDisabled }) })
       const { user, pages, media } = await assemble(record.data)
-      return Response.json({ user, pages: await Promise.all(pages.map(withTotals)), media })
+      return Response.json({
+        user,
+        pages: await Promise.all(pages.map(withTotals)),
+        media,
+        groups: await listGroups(record.data.id),
+      })
     }
     if (route === 'stats' && id) {
       check(record, 401, 'Please sign in.')
@@ -76,6 +82,11 @@ async function dispatch(request, ip) {
   }
   if (route === 'media') return Response.json(await deleteAsset(record, id, await jsonBody(request)))
   if (route === 'pages') return Response.json(await editPage(record, id, await jsonBody(request)))
+  if (route === 'groups') {
+    const result = await editGroup(record, id, await jsonBody(request))
+    result.pages = await Promise.all((result.pages ?? []).map(withTotals))
+    return Response.json(result)
+  }
   throw new ApiError(404, 'Not found.')
 }
 
