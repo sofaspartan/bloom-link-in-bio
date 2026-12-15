@@ -183,6 +183,23 @@ test('ownership, publication snapshot, QR redirects, session replacements and de
   await other.json('pages', page)
 })
 
+test('first publish provisions a QR, excludes hidden blocks and respects QR deletion', async () => {
+  const owner = client()
+  await owner.json('demo', {})
+  const content = { ...page.content, blocks: [...page.content.blocks, { hidden: true, value: 'private' }] }
+  const draft = await owner.json('pages', { ...page, content, slug:'studio-page' })
+  const edit = `pages/${draft.id}`
+  const live = await owner.json(edit, { action:'publish' })
+  assert.equal(live.codes.length, 1)
+  const scan = `qr/${live.codes[0].id}`
+  assert.deepEqual((await client().json('public/studio-page')).content, page.content)
+  await owner.json(edit, { slug:'renamed-studio' })
+  assert.equal((await client().json(scan)).slug,'renamed-studio')
+  await owner.json(edit, { action:'unpublish', codes:[] })
+  assert.deepEqual((await owner.json(edit, { action:'publish' })).codes,[])
+  await client().json(scan, undefined, 404)
+})
+
 test('concurrent slug claims have one winner and release on rename', async () => {
   const a = client(),
     b = client()

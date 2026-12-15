@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, CalendarDays, ChartNoAxesCombined, ChevronRight, Clock3,
   Copy, Download, Eye, Link2, MousePointer2, MousePointerClick, Pencil, Plus,
-  QrCode, RefreshCw, Trash2,
+  QrCode, RefreshCw, Trash2, CornerUpLeft,
 } from 'lucide-react'
 import QRCode from 'qrcode'
 import { api } from './api'
@@ -176,7 +176,7 @@ function CodeManager({ page, pages, save, go, notify }) {
             <label>Destination
               <select className="field" value={dialog.target} required onChange={e => setDialog({ ...dialog, target: e.target.value })}>
                 {!dialog.target && <option value="">Choose a page</option>}
-                {pages.map(p => <option key={p.id} value={p.id}>{p.title} · /{p.slug}{p.live ? '' : ' (Draft)'}</option>)}
+                {pages.map(p => <option key={p.id} value={p.id}>{p.title} · /p/{p.slug}{p.live ? '' : ' (Draft)'}</option>)}
               </select>
             </label>
             {dialog.target && !destination(dialog.target)?.live
@@ -255,7 +255,7 @@ function summarize(sessions, range) {
   const qr = new Map()
   const taps = []
   const moves = []
-  let views = 0, clicks = 0, seconds = 0, scans = 0
+  let views = 0, clicks = 0, seconds = 0, scans = 0, bounces = 0
   for (const session of sessions) {
     const day = dayOf(session.at)
     if (day < start || day > end) continue
@@ -263,6 +263,7 @@ function summarize(sessions, range) {
     views++
     bucket.views++
     seconds += session.seconds
+    if (!Object.values(session.clicks).some(Boolean)) bounces++
     for (const [id, count] of Object.entries(session.clicks)) {
       if (!count) continue
       links.set(id, (links.get(id) || 0) + count)
@@ -278,7 +279,8 @@ function summarize(sessions, range) {
     moves.push(...session.moves)
   }
   const average = views ? Math.round(seconds / views) : 0
-  return { views, clicks, average, scans, series, links, qr, taps, moves }
+  const bounceRate = views ? `${Math.round(100 * bounces / views)}%` : '—'
+  return { views, clicks, average, scans, bounceRate, series, links, qr, taps, moves }
 }
 
 function Metrics({ data }) {
@@ -286,13 +288,14 @@ function Metrics({ data }) {
     ['Page views', Eye, number(data.views)],
     ['Link clicks', MousePointerClick, number(data.clicks)],
     ['Avg. time on page', Clock3, duration(data.average)],
+    ['Bounce rate', CornerUpLeft, data.bounceRate],
     ['QR scans', QrCode, number(data.scans)],
   ]
   return (
     <section className="ins-metrics" aria-label="Summary">
       {cards.map(([label, Icon, value]) => (
         <div className="ins-card" key={label}>
-          <span><Icon size={17}/>{label}</span>
+          <span title={label==='Bounce rate'?'Visits without a link click':undefined}><Icon size={17}/>{label}</span>
           <strong>{value}</strong>
         </div>
       ))}
@@ -471,6 +474,9 @@ function Report({ page, pages, sessions, range, demo, go }) {
   const rows = useMemo(() => example ? sampleSessions(page, blocks) : sessions, [example, page, sessions, blocks])
   const data = useMemo(() => summarize(rows, range), [rows, range])
   const links = new Map(blocks.map(b => [b.id, b.title || b.description || b.url || b.type]))
+  for(const block of blocks){
+    block.items?.forEach((item,index)=>links.set(`${block.id}:${index}`,item.icon || item.title || `Photo ${index+1}`))
+  }
   const codes = new Map(pages.flatMap(p => (p.codes || []).map(c => [c.id, c.name])))
   return (
     <>

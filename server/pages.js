@@ -80,6 +80,10 @@ export async function editPage(record, pageId, body) {
   if (page.live) page.publishedTitle ??= page.title
   Object.assign(page, fields, { updated: Date.now() })
   if (action === 'publish') {
+    if (!page.live && !page.codes.length && !page.qrInitialized) {
+      page.codes.push({ id: randomUUID(), name: 'Main QR code', target: page.id, active: true })
+    }
+    page.qrInitialized = true
     page.live = true
     page.published = page.content
     page.publishedTitle = page.title
@@ -103,7 +107,9 @@ export async function publicPage(kind, value) {
   const page = data?.pages.find((p) => (kind === 'qr' ? p.id === target : p.slug === value))
   check(page?.live && page.published, 404, 'Page not found.')
   if (kind === 'qr') return { slug: page.slug }
-  return { title: page.publishedTitle ?? page.title, id: page.id, content: page.published }
+  const content = page.published
+  if (Array.isArray(content.blocks)) content.blocks = content.blocks.filter(block => block && !block.hidden)
+  return { title: page.publishedTitle ?? page.title, id: page.id, content }
 }
 
 const percent = z.number().min(0).max(100)

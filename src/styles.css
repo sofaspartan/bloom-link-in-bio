@@ -40,6 +40,8 @@ h2{font-size:21px;font-weight:680}
 .top nav button{color:#5e6070;gap:9px;font-size:14.5px;padding:10px 17px}
 .top nav button:hover,.top nav button[aria-current=page]{color:#6339e1;background:var(--lilac)}
 .account-controls{justify-self:end;gap:16px}
+.signup-link{color:var(--purple);font-weight:590;min-height:36px}
+.signup-link:hover{text-decoration:underline}
 .separator{width:1px;height:24px;background:#e9e9ee}
 .profile-button{height:42px;gap:10px;font-weight:570;letter-spacing:-.015em}
 .profile-button img,.initial{width:35px;height:35px;border-radius:50%;object-fit:cover}
@@ -76,6 +78,7 @@ h2{font-size:21px;font-weight:680}
 .miniature{pointer-events:none}
 .miniature .bio{height:100%}
 .miniature .bio-body{width:88%;font-size:3.48cqw;padding-top:7.6%;gap:.82em;padding-inline:10%}
+.miniature .bio[data-align=left] .bio-body{padding-top:max(44px,11%)}
 .miniature .bio-profile img{width:5em;height:5em;margin-bottom:.68em}
 .miniature .bio-profile h1{font-size:1.8em}
 .miniature .bio-profile p{font-size:.99em}

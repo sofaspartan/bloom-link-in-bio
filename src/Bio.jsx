@@ -2,6 +2,7 @@ import {useEffect,useState} from 'react'
 import {Globe,ShoppingBag,Mail,Music,Camera,Briefcase,Calendar,Heart,Star,Play,FileText,Link,ArrowUpRight,Download,Image,Rss} from 'lucide-react'
 import {FaInstagram,FaTwitter,FaGithub,FaYoutube,FaLinkedin,FaTiktok,FaFacebook,FaDribbble,FaSpotify,FaBehance,FaPinterest,FaXTwitter} from 'react-icons/fa6'
 import {defaults} from './samples'
+import '@fontsource-variable/lora'
 import './bio.css'
 
 const icons={Globe,ShoppingBag,Mail,Music,Camera,Briefcase,Calendar,Heart,Star,Play,FileText,Link,
@@ -56,7 +57,7 @@ function Block({block:b,editing,staticView}){
       {image&&b.shape!=='none'&&<img src={image} alt="" style={{borderRadius:b.shape==='square'?'16%':'50%'}}/>}
       {title&&<h1>{title}</h1>}{description&&<p>{description}</p>}
     </section>
-    case 'socials':return <div className="bio-social">{items.map((item,i)=><Anchor key={i} aria-label={str(item.icon)} url={item.url}><BioIcon name={str(item.icon)} size="1.36em"/></Anchor>)}</div>
+    case 'socials':return <div className="bio-social">{items.map((item,i)=><Anchor key={i} data-block={`${str(b.id)}:${i}`} aria-label={str(item.icon)} url={item.url}><BioIcon name={str(item.icon)} size="1.36em"/></Anchor>)}</div>
     case 'link':
     case 'file':return <Anchor className="bio-link" url={url} download={b.type==='file'||undefined}>
       {image?<img alt="" src={image}/>:b.type==='file'?<FileText size="1.2em"/>:b.icon?<BioIcon name={str(b.icon)}/>:<span/>}
@@ -65,7 +66,7 @@ function Block({block:b,editing,staticView}){
     </Anchor>
     case 'image':return image?<Anchor url={url}><img className="bio-image" src={image} alt={title}/></Anchor>:editing&&<div className="bio-placeholder"><Image/> Choose an image</div>
     case 'gallery':return items.length?<div className="bio-gallery" style={{gridTemplateColumns:`repeat(${Math.min(4,Math.max(1,+b.columns||3))},1fr)`}}>
-      {items.map((item,i)=>asset(item.image)?<Anchor key={i} url={item.url||item.image}><img src={asset(item.image)} alt={str(item.title)||`Photo ${i+1}`}/></Anchor>:null)}
+      {items.map((item,i)=>asset(item.image)?<Anchor key={i} data-block={`${str(b.id)}:${i}`} url={item.url||item.image}><img src={asset(item.image)} alt={str(item.title)||`Photo ${i+1}`}/></Anchor>:null)}
     </div>:editing&&<div className="bio-placeholder"><Image/> Add photos</div>
     case 'divider':return <hr/>
     case 'spacer':return <div style={{height:`${+b.height/16}em`}}/>
@@ -85,12 +86,12 @@ export function Bio({content,wrapBlock,staticView=false}){
   const s={...defaults,...content.style}
   const background=asset(s.image)
   const font=['Inter','Georgia','DM Sans','Space Grotesk','Courier New'].includes(s.font)?s.font:'Inter'
-  return <div className="bio" style={{
+  return <div className="bio" data-align={str(s.align)} style={{
     backgroundColor:str(s.bg),color:str(s.text),backgroundImage:background?`url("${background}")`:undefined,
     '--bio-btn':str(s.button),'--bio-label':str(s.buttonText),'--bio-gap':`${s.gap/16}em`,
     '--bio-radius':`${s.radius/16}em`,'--bio-top':`${s.top/16}em`,
     '--bio-align':s.align==='left'?'left':'center','--bio-size':`${s.size/3.9}cqw`,
-    '--bio-font':`"${font}${['DM Sans','Space Grotesk','Inter'].includes(font)?' Variable':''}", sans-serif`
+    '--bio-font':font==='Georgia'?'Georgia,"Lora Variable",serif':font==='Courier New'?'"Courier New",monospace':`"${font} Variable",sans-serif`
   }}>
     {background&&<div className="bio-shade" style={{opacity:+s.shade/100}}/>}
     <div className="bio-body">

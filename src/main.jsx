@@ -25,11 +25,12 @@ function Header({route,user,logout}){
         <button aria-current={route==='media'?'page':undefined} onClick={()=>go('/media')}><Images size={18}/>Media library</button>
       </nav>
       <div className="account-controls">
+        {user.guest&&<button className="signup-link" onClick={()=>go('/signup')}>Sign up</button>}
         <button className="icon-btn" title="Help" aria-label="Help" onClick={()=>show(true)}><CircleHelp size={21}/></button>
         <span className="separator"/>
         <Menu label="Account menu" buttonClass="profile-button" trigger={<>
           {user.guest?<img alt="" src="/gallery/alex.webp"/>:<span className="initial">{user.name[0].toUpperCase()}</span>}
-          <span>{user.name}</span><ChevronDown size={15}/>
+          <span>{user.guest?'Guest':user.name}</span><ChevronDown size={15}/>
         </>} options={[
           user.guest&&['Sign up',UserPlus,()=>go('/signup')],
           user.guest&&['Log in',LogIn,()=>go('/login')],
