@@ -54,7 +54,9 @@ function Header({ route, user, logout }) {
                 {user.guest ? (
                   <img alt="" src="/gallery/alex.webp" />
                 ) : (
-                  <span aria-hidden="true" className="initial">{user.name[0].toUpperCase()}</span>
+                  <span aria-hidden="true" className="initial">
+                    {user.name[0].toUpperCase()}
+                  </span>
                 )}
                 <span>{user.guest ? 'Guest' : user.name}</span>
                 <ChevronDown size={15} />

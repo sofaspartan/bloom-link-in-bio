@@ -732,7 +732,7 @@ function EditableBlock({ block, node, select, active, drop }) {
       data-active={active}
       data-dragging={isDragging}
       data-drop={drop}
-      aria-label={`Edit ${label}: ${[block.date,block.title,block.description].filter(Boolean).join(' ')}`}
+      aria-label={`Edit ${label}: ${[block.date, block.title, block.description].filter(Boolean).join(' ')}`}
       onClickCapture={(e) => {
         e.preventDefault()
         e.stopPropagation()

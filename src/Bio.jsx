@@ -148,8 +148,7 @@ function Block({ block: b, editing, staticView }) {
           {image && b.shape !== 'none' && (
             <img src={image} alt="" style={{ borderRadius: b.shape === 'square' ? '16%' : '50%' }} />
           )}
-          {title && <h1>{title}</h1>}
-          {description && <p>{description}</p>}
+          {title && <h1>{title}</h1>} {description && <p>{description}</p>}
         </section>
       )
     case 'socials':
@@ -219,16 +218,13 @@ function Block({ block: b, editing, staticView }) {
     case 'experience':
       return (
         <article className="bio-job">
-          <small>{str(b.date)}</small>
-          <h2>{title}</h2>
-          <p>{description}</p>
+          <small>{str(b.date)}</small> <h2>{title}</h2> <p>{description}</p>
         </article>
       )
     case 'text':
       return (
         <section>
-          {title && <h2>{title}</h2>}
-          <p>{description}</p>
+          {title && <h2>{title}</h2>} <p>{description}</p>
         </section>
       )
     case 'post':
@@ -236,8 +232,7 @@ function Block({ block: b, editing, staticView }) {
         <Anchor className="bio-post" url={url}>
           {image && <img src={image} alt="" />}
           <section>
-            <h2>{title}</h2>
-            <p>{description}</p>
+            <h2>{title}</h2> <p>{description}</p>
           </section>
           <ArrowUpRight />
         </Anchor>
