@@ -145,6 +145,37 @@ test('seeded workspaces are separate, ordered, idempotent and upgraded in place'
   assert.deepEqual((await a.json('me')).pages, pages)
 })
 
+test('guest restore puts the original starter pages back', async () => {
+  const guest = client()
+  const visitor = client()
+  await guest.json('demo', {})
+  const original = await guest.json('me')
+  const first = original.pages[0]
+  await guest.json(`pages/${first.id}`, { title: 'Renamed sample', action: 'publish' })
+  await guest.json(`pages/${original.pages[1].id}`, { action: 'delete' })
+  await guest.json('pages', {
+    title: 'Extra project',
+    slug: 'extra-project',
+    content: { blocks: [], style: {} },
+  })
+  await guest.json('restore', {})
+  const restored = await guest.json('me')
+  assert.deepEqual(restored.user, { guest: true, name: 'Alex Morgan', email: '' })
+  assert.deepEqual(
+    restored.pages.map((page) => page.title),
+    demoPages.map((page) => page.title),
+  )
+  for (const [index, page] of restored.pages.entries()) {
+    assert.ok(page.slug === demoPages[index].slug || page.slug.startsWith(`${demoPages[index].slug}-`))
+  }
+  assert.equal(restored.media.length, 0)
+  assert.equal(restored.pages[0].sampleViews, demoPages[0].sampleViews)
+  assert.equal((await visitor.json(`public/${restored.pages[0].slug}`)).title, demoPages[0].title)
+  await visitor.json('public/extra-project', undefined, 404)
+  await guest.json('signup', { name: 'Kept', email: 'kept@example.org', password: 'a test password' })
+  await guest.json('restore', {}, 403)
+})
+
 test('ownership, publication snapshot, QR redirects, session replacements and deletion', async () => {
   const owner = client(),
     other = client(),

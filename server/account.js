@@ -11,6 +11,7 @@ const password = z.string().min(8).max(128)
 const current = z.string().min(1).max(128)
 const schemas = {
   demo: z.strictObject({}),
+  restore: z.strictObject({}),
   signup: z.strictObject({ name, email, password }),
   login: z.strictObject({ email, password: current }),
   logout: z.strictObject({}),
@@ -70,11 +71,10 @@ async function signIn(record, data, response = {}, keepSessions = false) {
   return Response.json(response, { headers: { 'Set-Cookie': cookie(value) } })
 }
 
-async function createGuest(retries = 2) {
+async function buildDemoPages() {
   const { demoPages } = await import('../src/samples.js')
-  const data = newWorkspace({ guest: true, name: 'Alex Morgan', email: '' })
   const now = Date.now()
-  data.pages = await Promise.all(
+  return Promise.all(
     demoPages.map(async (sample, index) => {
       const id = randomUUID()
       const updated = now - index
@@ -89,12 +89,41 @@ async function createGuest(retries = 2) {
       return page
     }),
   )
+}
+
+async function createGuest(retries = 2) {
+  const data = newWorkspace({ guest: true, name: 'Alex Morgan', email: '' })
+  data.pages = await buildDemoPages()
   try {
     return await signIn(null, data)
   } catch (error) {
     if (error.status === 409 && retries > 0) return createGuest(retries - 1)
     throw error
   }
+}
+
+async function restoreGuest(record, retries = 1) {
+  const previous = record.data
+  const cleared = structuredClone(previous)
+  cleared.pages = []
+  cleared.media = []
+  await save(record, cleared)
+  const fresh = await workspace(cleared.id)
+  check(fresh, 409, 'Workspace changed. Refresh and try again.')
+  const next = structuredClone(fresh.data)
+  next.pages = await buildDemoPages()
+  next.media = []
+  try {
+    await save(fresh, next)
+  } catch (error) {
+    if (error.status === 409 && retries > 0) return restoreGuest(fresh, retries - 1)
+    throw error
+  }
+  await Promise.all([
+    ...previous.media.map((asset) => remove(`file-${asset.id}`)),
+    ...previous.pages.map((page) => remove(`stats-${page.id}`)),
+  ])
+  return Response.json({})
 }
 
 export async function account(route, body, record, ip) {
@@ -110,6 +139,10 @@ export async function account(route, body, record, ip) {
   if (route === 'demo' && record) return Response.json({})
   await rateLimit(`auth:${ip}`, 30)
   if (route === 'demo') return createGuest()
+  if (route === 'restore') {
+    check(record?.data.user.guest, 403, 'Only a guest workspace can be restored.')
+    return restoreGuest(record)
+  }
   if (route === 'signup') {
     check(!record || record.data.user.guest, 409, 'Sign out before creating another account.')
     const user = { name: input.name, email: input.email }

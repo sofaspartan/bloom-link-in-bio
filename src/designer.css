@@ -652,6 +652,13 @@
   border-radius: 999px;
   background-color: var(--purple);
 }
+.ds-page-count {
+  min-width: 3.4em;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+}
 .ds-crop {
   display: grid;
   gap: 14px;

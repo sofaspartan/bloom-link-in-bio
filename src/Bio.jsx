@@ -1,65 +1,12 @@
 import { useEffect, useState } from 'react'
-import {
-  Globe,
-  ShoppingBag,
-  Mail,
-  Music,
-  Camera,
-  Briefcase,
-  Calendar,
-  Heart,
-  Star,
-  Play,
-  FileText,
-  Link,
-  ArrowUpRight,
-  ArrowRight,
-  MoveRight,
-  ChevronRight,
-  ChevronsRight,
-  CircleArrowRight,
-  CircleChevronRight,
-  ArrowDown,
-  ExternalLink,
-  Send,
-  Plus,
-  Download,
-  Image,
-  Rss,
-} from 'lucide-react'
-import {
-  FaInstagram,
-  FaTwitter,
-  FaGithub,
-  FaYoutube,
-  FaLinkedin,
-  FaTiktok,
-  FaFacebook,
-  FaDribbble,
-  FaSpotify,
-  FaBehance,
-  FaPinterest,
-  FaXTwitter,
-} from 'react-icons/fa6'
+import { ArrowUpRight, FileText, Image, Play, Rss } from 'lucide-react'
 import { defaults } from './samples'
 import { PhotoFrame } from './PhotoFrame'
+import { arrows, iconMap } from './icons'
 import '@fontsource-variable/lora'
 import './bio.css'
 
-export const arrows = {
-  ArrowUpRight,
-  ArrowRight,
-  MoveRight,
-  ChevronRight,
-  ChevronsRight,
-  CircleArrowRight,
-  CircleChevronRight,
-  ArrowDown,
-  ExternalLink,
-  Download,
-  Send,
-  Plus,
-}
+export { arrows }
 export const galleryRatios = {
   '1 / 1': 'Square · 1:1',
   '4 / 5': 'Portrait · 4:5',
@@ -68,35 +15,8 @@ export const galleryRatios = {
   '3 / 2': 'Classic · 3:2',
   '16 / 9': 'Wide · 16:9',
 }
-const icons = {
-  ...arrows,
-  Globe,
-  ShoppingBag,
-  Mail,
-  Music,
-  Camera,
-  Briefcase,
-  Calendar,
-  Heart,
-  Star,
-  Play,
-  FileText,
-  Link,
-  Instagram: FaInstagram,
-  Twitter: FaTwitter,
-  X: FaXTwitter,
-  Github: FaGithub,
-  Youtube: FaYoutube,
-  Linkedin: FaLinkedin,
-  TikTok: FaTiktok,
-  Facebook: FaFacebook,
-  Dribbble: FaDribbble,
-  Spotify: FaSpotify,
-  Behance: FaBehance,
-  Pinterest: FaPinterest,
-}
 export function BioIcon({ name, size = '1.15em' }) {
-  const Icon = Object.hasOwn(icons, name) ? icons[name] : Link
+  const Icon = Object.hasOwn(iconMap, name) ? iconMap[name] : iconMap.Link
   return <Icon aria-hidden size={size} />
 }
 const str = (v) => (typeof v === 'string' ? v : '')
