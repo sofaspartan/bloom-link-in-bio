@@ -62,7 +62,7 @@ import {
   Video,
   X,
 } from 'lucide-react'
-import { Bio, BioIcon, arrows, galleryRatios } from './Bio'
+import { Bio, BioIcon, arrows, blockAlign, galleryRatios } from './Bio'
 import CropDialog from './CropDialog'
 import PageLinks from './PageLinks'
 import './designer.css'
@@ -384,19 +384,6 @@ function DesignPanel({ style, update, pickMedia }) {
         </nav>
       </section>
       <section className="ds-section">
-        <h3>Content</h3>
-        <Choices
-          label="Alignment"
-          options={[
-            ['left', 'Left', AlignLeft],
-            ['center', 'Center', AlignCenter],
-            ['right', 'Right', AlignRight],
-          ]}
-          value={style.align === 'left' || style.align === 'right' ? style.align : 'center'}
-          change={(align) => update({ align })}
-        />
-      </section>
-      <section className="ds-section">
         <h3>Background</h3>
         <Color label="Page color" {...field('bg')} />
         <MediaField label="Background image" pickMedia={pickMedia} {...field('image')} />
@@ -638,7 +625,22 @@ function ProfileFields({ block, update, pickMedia }) {
   )
 }
 
-function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText }) {
+function AlignmentField({ block, pageAlign, change }) {
+  return (
+    <Choices
+      label="Alignment"
+      options={[
+        ['left', 'Left', AlignLeft],
+        ['center', 'Center', AlignCenter],
+        ['right', 'Right', AlignRight],
+      ]}
+      value={blockAlign(block, pageAlign)}
+      change={change}
+    />
+  )
+}
+
+function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText, pageAlign }) {
   const { type, hidden } = block
   const defaults = library[type][2]
   const field = (key, fallback) => ({
@@ -671,6 +673,9 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
       <div className="ds-panel-body">
         <section className="ds-section">
           {hidden && <p className="ds-note">This block is hidden from visitors.</p>}
+          {type !== 'spacer' && (
+            <AlignmentField block={block} pageAlign={pageAlign} change={(align) => update({ align })} />
+          )}
           {isProfile && <ProfileFields {...{ block, update, pickMedia }} />}
           {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
           {type === 'experience' && <Field label="Date" {...field('date')} />}
@@ -1499,6 +1504,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
                   block={block}
                   pageRadius={style.radius}
                   pageText={style.text}
+                  pageAlign={style.align}
                   index={index}
                   count={blocks.length}
                   update={(attrs, key) => update(selected, attrs, key)}
