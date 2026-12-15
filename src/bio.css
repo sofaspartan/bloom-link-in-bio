@@ -19,12 +19,12 @@
   flex-direction: column;
   gap: var(--bio-gap);
   padding: var(--bio-top) min(8%, 40px) 3em;
-  text-align: var(--bio-align);
   width: min(100%, 640px);
   margin: auto;
 }
 .bio-unit {
   min-width: 0;
+  text-align: var(--unit-align, center);
 }
 .bio a {
   color: inherit;
@@ -103,11 +103,11 @@
   letter-spacing: -0.015em;
 }
 .bio-profile {
-  text-align: var(--bio-align);
+  text-align: inherit;
 }
 .bio-social {
   display: flex;
-  justify-content: var(--bio-pack, center);
+  justify-content: var(--unit-pack, center);
   flex-wrap: wrap;
   gap: 0.36em;
   margin: -0.25em 0 0.12em;
@@ -135,6 +135,14 @@
   padding: 0.5em 1em;
   border-radius: var(--bio-radius);
   text-align: center;
+}
+.bio-unit[data-align='left'] .bio-link {
+  text-align: left;
+  justify-items: start;
+}
+.bio-unit[data-align='right'] .bio-link {
+  text-align: right;
+  justify-items: end;
 }
 .bio-link img {
   width: 1.85em;
@@ -182,12 +190,23 @@
   aspect-ratio: 1;
 }
 .bio-job {
-  text-align: left;
+  text-align: inherit;
+}
+.bio-job-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75em;
+}
+.bio-unit[data-align='center'] .bio-job-line {
+  justify-content: center;
+}
+.bio-unit[data-align='right'] .bio-job-line {
+  justify-content: flex-end;
 }
 .bio-job small {
-  float: right;
-  margin: 0.25em 0 0.5em 0.5em;
   opacity: 0.8;
+  white-space: nowrap;
 }
 .bio hr {
   border: none;
@@ -196,10 +215,10 @@
   border-top: 1px solid currentColor;
   opacity: 0.25;
 }
-.bio[data-align='center'] hr {
+.bio-unit[data-align='center'] hr {
   margin-inline: auto;
 }
-.bio[data-align='right'] hr {
+.bio-unit[data-align='right'] hr {
   margin-inline: auto 0;
 }
 .bio-post,
@@ -208,7 +227,7 @@
   display: flex;
   align-items: center;
   gap: 0.8em;
-  text-align: left;
+  text-align: inherit;
 }
 .bio-post img {
   width: 24%;

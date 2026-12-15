@@ -421,6 +421,23 @@ test('a spreadsheet import creates one page per person', async () => {
   assert.equal(ada.content.blocks.find((block) => block.type === 'link').url, 'https://ada.example')
   assert.equal(result.pages[1].content.blocks.find((block) => block.type === 'profile').image, 'https://images.example/ben.jpg')
   assert.notEqual(result.pages[2].slug, result.pages[3].slug)
+  const designed = structuredClone(group.content)
+  const templateProfile = designed.blocks.find((block) => block.type === 'profile')
+  templateProfile.shape = 'none'
+  templateProfile.image = '/gallery/lake.webp'
+  templateProfile.imageCrop = { x: 10, y: 10, zoom: 200 }
+  templateProfile.cover = '/gallery/sea.webp'
+  templateProfile.withCover = true
+  await owner.json(`groups/${group.id}`, { content: designed })
+  const pictured = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: { name: 'Photo Person', photo: '/gallery/mia.webp' },
+  })
+  const picturedProfile = pictured.pages[0].content.blocks.find((block) => block.type === 'profile')
+  assert.equal(picturedProfile.image, '/gallery/mia.webp')
+  assert.equal(picturedProfile.cover, '/gallery/sea.webp')
+  assert.equal(picturedProfile.imageCrop, undefined)
+  assert.equal(picturedProfile.shape, 'circle')
   await owner.json(`groups/${group.id}`, { action: 'import', people: [] }, 400)
   await owner.json(
     `groups/${group.id}`,
