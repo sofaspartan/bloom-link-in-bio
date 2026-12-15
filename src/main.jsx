@@ -47,14 +47,14 @@ function Header({ route, user, logout }) {
           </button>
           <span className="separator" />
           <Menu
-            label="Account menu"
+            label={`${user.guest ? 'Guest' : user.name} account menu`}
             buttonClass="profile-button"
             trigger={
               <>
                 {user.guest ? (
                   <img alt="" src="/gallery/alex.webp" />
                 ) : (
-                  <span className="initial">{user.name[0].toUpperCase()}</span>
+                  <span aria-hidden="true" className="initial">{user.name[0].toUpperCase()}</span>
                 )}
                 <span>{user.guest ? 'Guest' : user.name}</span>
                 <ChevronDown size={15} />
