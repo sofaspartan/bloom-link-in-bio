@@ -13,6 +13,7 @@ import {
 import {
   AlignCenter,
   AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowLeft,
   ArrowUp,
@@ -383,6 +384,19 @@ function DesignPanel({ style, update, pickMedia }) {
         </nav>
       </section>
       <section className="ds-section">
+        <h3>Content</h3>
+        <Choices
+          label="Alignment"
+          options={[
+            ['left', 'Left', AlignLeft],
+            ['center', 'Center', AlignCenter],
+            ['right', 'Right', AlignRight],
+          ]}
+          value={style.align === 'left' || style.align === 'right' ? style.align : 'center'}
+          change={(align) => update({ align })}
+        />
+      </section>
+      <section className="ds-section">
         <h3>Background</h3>
         <Color label="Page color" {...field('bg')} />
         <MediaField label="Background image" pickMedia={pickMedia} {...field('image')} />
@@ -416,14 +430,6 @@ function DesignPanel({ style, update, pickMedia }) {
       </section>
       <section className="ds-section">
         <h3>Layout</h3>
-        <Choices
-          label="Alignment"
-          options={[
-            ['left', 'Left', AlignLeft],
-            ['center', 'Center', AlignCenter],
-          ]}
-          {...field('align')}
-        />
         <Range label="Space between blocks" max={48} {...field('gap')} />
         <Range label="Top padding" max={160} {...field('top')} />
       </section>
@@ -632,7 +638,7 @@ function ProfileFields({ block, update, pickMedia }) {
   )
 }
 
-function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius }) {
+function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText }) {
   const { type, hidden } = block
   const defaults = library[type][2]
   const field = (key, fallback) => ({
@@ -761,9 +767,38 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
           )}
           {type === 'spacer' && <Range label="Spacer height" min={4} max={160} {...field('height')} />}
           {type === 'divider' && (
-            <p className="ds-note">
-              A horizontal line that separates sections on your page. Use the arrows to move it.
-            </p>
+            <>
+              <Range label="Thickness" min={1} max={12} {...field('thickness', 1)} />
+              <Choices
+                label="Line style"
+                options={[
+                  ['solid', 'Solid'],
+                  ['dashed', 'Dashed'],
+                  ['dotted', 'Dotted'],
+                ]}
+                {...field('lineStyle', 'solid')}
+              />
+              <Color
+                label="Line color"
+                value={/^#[\da-f]{6}$/i.test(block.lineColor || '') ? block.lineColor : pageText || '#191923'}
+                change={(lineColor) => update({ lineColor })}
+              />
+              {block.lineColor && (
+                <button className="btn" onClick={() => update({ lineColor: '' })}>
+                  Match page text
+                </button>
+              )}
+              <Range label="Opacity" min={8} max={100} suffix="%" {...field('lineOpacity', 25)} />
+              <Choices
+                label="Line length"
+                options={[
+                  ['full', 'Full'],
+                  ['medium', 'Medium'],
+                  ['short', 'Short'],
+                ]}
+                {...field('lineWidth', 'full')}
+              />
+            </>
           )}
         </section>
       </div>
@@ -1463,6 +1498,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
                   key={block.id}
                   block={block}
                   pageRadius={style.radius}
+                  pageText={style.text}
                   index={index}
                   count={blocks.length}
                   update={(attrs, key) => update(selected, attrs, key)}

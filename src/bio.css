@@ -102,9 +102,12 @@
     sans-serif;
   letter-spacing: -0.015em;
 }
+.bio-profile {
+  text-align: var(--bio-align);
+}
 .bio-social {
   display: flex;
-  justify-content: var(--bio-align);
+  justify-content: var(--bio-pack, center);
   flex-wrap: wrap;
   gap: 0.36em;
   margin: -0.25em 0 0.12em;
@@ -188,9 +191,16 @@
 }
 .bio hr {
   border: none;
-  margin: 0.5em 0;
+  margin-block: 0.5em;
+  margin-inline: 0;
   border-top: 1px solid currentColor;
   opacity: 0.25;
+}
+.bio[data-align='center'] hr {
+  margin-inline: auto;
+}
+.bio[data-align='right'] hr {
+  margin-inline: auto 0;
 }
 .bio-post,
 .bio-placeholder,
