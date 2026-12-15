@@ -1179,12 +1179,12 @@ function Preview({ content, close }) {
   )
 }
 
-function Toolbar({ draft, visit, publish, preview, share }) {
+function Toolbar({ draft, visit, publish, preview, share, layout }) {
   const { busy, doc, edit, status, flush, canUndo, canRedo, step, live } = draft
   const [StatusIcon, statusText] = {
-    saved: [
+      saved: [
       CloudCheck,
-      live ? (draft.unpublishedChanges ? 'Unpublished edits' : 'Published') : 'Draft saved',
+      layout ? 'Design saved' : live ? (draft.unpublishedChanges ? 'Unpublished edits' : 'Published') : 'Draft saved',
     ],
     dirty: [CloudUpload, 'Saving…'],
     saving: [LoaderCircle, 'Saving…'],
@@ -1192,13 +1192,18 @@ function Toolbar({ draft, visit, publish, preview, share }) {
   }[status]
   return (
     <header className="ds-bar">
-      <Tool icon={ArrowLeft} label="Back to pages" disabled={busy} onClick={() => visit('/')} />
+      <Tool
+        icon={ArrowLeft}
+        label={layout ? 'Back to group' : 'Back to pages'}
+        disabled={busy}
+        onClick={() => visit(layout ? 'group' : '/')}
+      />
       <span className="ds-rule" />
       <div className="ds-heading">
         <label>
           <span aria-hidden>{doc.title || 'Untitled'}</span>
           <input
-            aria-label="Page title"
+            aria-label={layout ? 'Group name' : 'Page title'}
             placeholder="Untitled"
             value={doc.title}
             maxLength={120}
@@ -1233,14 +1238,22 @@ function Toolbar({ draft, visit, publish, preview, share }) {
         <Eye size={17} />
         <span>Preview</span>
       </button>
-      <button className="btn" onClick={share} aria-label="Share">
-        <Share2 size={16} />
-        <span>Share</span>
-      </button>
-      <button className="btn primary" onClick={publish} disabled={busy}>
-        {busy ? <LoaderCircle size={16} /> : <Rocket size={16} />}
-        {live ? 'Update' : 'Publish'}
-      </button>
+      {!layout && (
+        <button className="btn" onClick={share} aria-label="Share">
+          <Share2 size={16} />
+          <span>Share</span>
+        </button>
+      )}
+      {layout ? (
+        <button className="btn primary" onClick={() => visit('group')} disabled={busy}>
+          Done
+        </button>
+      ) : (
+        <button className="btn primary" onClick={publish} disabled={busy}>
+          {busy ? <LoaderCircle size={16} /> : <Rocket size={16} />}
+          {live ? 'Update' : 'Publish'}
+        </button>
+      )}
     </header>
   )
 }
@@ -1269,7 +1282,7 @@ function dragOffset({ transform, activatorEvent, activeNodeRect }) {
   }
 }
 
-export default function Designer({ page, save, go, notify, pickMedia }) {
+export default function Designer({ page, save, go, notify, pickMedia, layout }) {
   const draft = useDraft(page, save, notify)
   const {
     doc: { content },
@@ -1305,7 +1318,10 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
     }
   }
   async function visit(path) {
-    if (await flush()) go(path === '/' ? path : path + page.id)
+    if (!(await flush())) return
+    if (path === 'group') go('/group/' + page.id)
+    else if (path === '/') go('/')
+    else go(path + page.id)
   }
 
   function showTab(name) {
@@ -1433,6 +1449,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
           publish={publish}
           preview={() => setModal('preview')}
           share={() => setModal('share')}
+          layout={layout}
         />
         <DndContext
           sensors={sensors}

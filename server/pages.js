@@ -17,6 +17,7 @@ import {
   resolve,
   savePage,
 } from './workspace.js'
+import { forgetMember } from './groups.js'
 
 const id = z.uuidv4().toLowerCase()
 const create = z.strictObject({
@@ -81,9 +82,13 @@ export async function editPage(record, pageId, body) {
   }
   let page = await readPage(pageId)
   check(page?.owner === owner, 404, 'Page not found.')
+  if (page.groupId && fields.content) {
+    throw new ApiError(409, 'This page uses a shared design. Edit the group design instead.')
+  }
   if (action === 'delete') {
     const deleted = await withTotals(await presentPage(owner, page))
     await destroyPage(owner, page)
+    if (page.groupId) await forgetMember(owner, page.groupId, page.id)
     return deleted
   }
   if (fields.slug && fields.slug !== page.slug) page = await renamePageSlug(page, fields.slug)

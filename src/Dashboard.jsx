@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  Folder,
   ArrowDownWideNarrow,
   ChartNoAxesColumn,
   Check,
@@ -283,23 +284,56 @@ function Card({ page, open, upsert, notify, guest }) {
   )
 }
 
-export default function Dashboard({ pages, guest, notify, upsert, remove }) {
+export default function Dashboard({ pages, groups = [], guest, notify, upsert, remove, apply }) {
   const [query, search] = useState('')
   const [status, filter] = useState('All statuses')
   const [sort, order] = useState('Last edited')
   const [view, setView] = useState(() => localStorage.getItem('bloom-view') || 'Grid')
   const [dialog, show] = useState(null)
+  const [groupName, setGroupName] = useState('')
+  const [groupError, setGroupError] = useState('')
+  const [groupBusy, setGroupBusy] = useState(false)
   const open = (mode, page) => show({ mode, page })
+  async function createGroup(e) {
+    e.preventDefault()
+    setGroupBusy(true)
+    setGroupError('')
+    try {
+      const result = await api('/groups', { name: groupName.trim() })
+      apply(result)
+      setGroupName('')
+      show(null)
+      go('/group/' + result.group.id)
+    } catch (err) {
+      setGroupError(err.message)
+      setGroupBusy(false)
+    }
+  }
   const create = (
-    <button className="btn primary" onClick={() => open('create')}>
-      <Plus size={19} />
-      Create page
-    </button>
+    <div className="headline-actions">
+      <button className="btn" onClick={() => { setGroupError(''); setGroupName(''); show({ mode: 'group' }) }}>
+        <Folder size={18} />
+        Page group
+      </button>
+      <button className="btn primary" onClick={() => open('create')}>
+        <Plus size={19} />
+        Create page
+      </button>
+    </div>
   )
-  const visible = pages.filter(
+  const loose = pages.filter((page) => !page.groupId)
+  const needle = query.trim().toLowerCase()
+  const visibleGroups = groups.filter((group) => {
+    const names = pages.filter((page) => page.groupId === group.id).map((page) => `${page.title} ${page.slug}`).join(' ')
+    const matches = `${group.name} ${names}`.toLowerCase().includes(needle)
+    if (!matches) return false
+    if (status === 'All statuses') return true
+    return pages.some((page) => page.groupId === group.id && page.live === (status === 'Live'))
+  })
+  const visible = loose.filter(
     (p) =>
       (status === 'All statuses' || p.live === (status === 'Live')) &&
-      `${p.title} ${p.slug}`.toLowerCase().includes(query.trim().toLowerCase()),
+      `${p.title} ${p.slug}`.toLowerCase().includes(needle),
   )
   function views(p) {
     return p.views || (guest && p.sampleViews) || 0
@@ -358,12 +392,41 @@ export default function Dashboard({ pages, guest, notify, upsert, remove }) {
         </div>
       </div>
       <div className={'pages ' + (view === 'List' ? 'list' : '')}>
+        {visibleGroups.map((group) => {
+          const count = pages.filter((page) => page.groupId === group.id).length
+          return (
+            <article className="page-card" key={group.id}>
+              <div className="thumbnail">
+                <div className="miniature" aria-hidden inert>
+                  <Bio content={group.content} staticView />
+                </div>
+                <span className="badge live">Group</span>
+                <button className="open-design" onClick={() => go('/group/' + group.id)} aria-label={'Open ' + group.name}>
+                  <span>
+                    <Folder size={16} />
+                    Open group
+                  </span>
+                </button>
+              </div>
+              <div className="page-info">
+                <div className="page-meta">
+                  <h2>
+                    <button onClick={() => go('/group/' + group.id)} title={group.name}>
+                      {group.name}
+                    </button>
+                  </h2>
+                </div>
+                <p className="group-count">{count === 1 ? '1 page' : `${count} pages`} · shared design</p>
+              </div>
+            </article>
+          )
+        })}
         {visible.map((page) => (
           <Card key={page.id} {...{ page, guest, open, notify, upsert }} />
         ))}
       </div>
-      {!visible.length &&
-        (pages.length ? (
+      {!visible.length && !visibleGroups.length &&
+        (loose.length || groups.length ? (
           <Empty icon={SearchX} title="No matching pages" description="Try a different name or status.">
             <button
               className="btn"
@@ -390,7 +453,33 @@ export default function Dashboard({ pages, guest, notify, upsert, remove }) {
           <button onClick={() => go('/signup')}>Create an account</button> to keep your work.
         </p>
       )}
-      {dialog?.mode === 'share' ? (
+      {dialog?.mode === 'group' ? (
+        <Modal title="Page group" onClose={() => show(null)} width={445}>
+          <form className="stack" onSubmit={createGroup}>
+            <p className="sub">
+              Pages in a group share one design. Each person still has their own address, QR code, and analytics.
+            </p>
+            <Field
+              label="Group name"
+              data-focus
+              required
+              maxLength={120}
+              placeholder="e.g. Design team"
+              value={groupName}
+              onChange={(e) => setGroupName(e.target.value)}
+            />
+            <Alert error={groupError} />
+            <div className="actions">
+              <button type="button" className="btn" onClick={() => show(null)}>
+                Cancel
+              </button>
+              <button className="btn primary" disabled={groupBusy}>
+                {groupBusy ? 'Working…' : 'Create group'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : dialog?.mode === 'share' ? (
         <Modal title="Share page" onClose={() => show(null)}>
           <div className="stack">
             {dialog.page.unpublishedChanges && (

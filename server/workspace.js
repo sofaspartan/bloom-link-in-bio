@@ -426,6 +426,9 @@ export async function deleteAccount(record) {
     await remove(`file-${asset.id}`)
   }
   for (const page of view.pages) await destroyPage(account.id, page)
+  const groups = await read(`groups-${account.id}`)
+  for (const groupId of groups?.data.order ?? []) await remove(`group-${groupId}`)
+  if (groups) await remove(`groups-${account.id}`)
   await remove(directoryKey(account.id))
   await remove(codesKey(account.id))
 }

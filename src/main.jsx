@@ -8,6 +8,7 @@ import './styles.css'
 import { api, go } from './api'
 import { Menu, Modal, Logo } from './ui'
 import Dashboard from './Dashboard'
+import GroupPage from './Group'
 import Media from './Media'
 import { Account, Auth } from './Account'
 import PublicPage from './PublicPage'
@@ -117,7 +118,7 @@ const loading = (
   </div>
 )
 function Workspace({ path }) {
-  const [, route, id] = path.split('/')
+  const [, route, id, extra] = path.split('/')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [toast, setToast] = useState('')
@@ -197,7 +198,25 @@ function Workspace({ path }) {
       </main>
     )
   if (!data || (!data.user && !auth)) return loading
-  const { pages, media, user } = data
+  const { pages, media, user, groups = [] } = data
+  function apply(result) {
+    setData((old) => {
+      const currentGroups = old.groups ?? []
+      const nextGroups = result.removedGroup
+        ? currentGroups.filter((group) => group.id !== result.removedGroup)
+        : result.group
+          ? currentGroups.some((group) => group.id === result.group.id)
+            ? currentGroups.map((group) => (group.id === result.group.id ? result.group : group))
+            : [result.group, ...currentGroups]
+          : currentGroups
+      const replaced = new Map((result.pages ?? []).map((page) => [page.id, page]))
+      let nextPages = old.pages.filter((page) => page.id !== result.removed).map((page) => replaced.get(page.id) ?? page)
+      for (const page of result.pages ?? []) {
+        if (!nextPages.some((item) => item.id === page.id)) nextPages = [page, ...nextPages]
+      }
+      return { ...old, groups: nextGroups, pages: nextPages }
+    })
+  }
   const current = pages.find((p) => p.id === id)
   const demo = !!(user?.guest && current?.sample && !current.views)
   const page = demo ? { ...current, views: current.sampleViews, clicks: current.sampleClicks } : current
@@ -227,7 +246,39 @@ function Workspace({ path }) {
       return <Auth key={route} guestDisabled={data.guestDisabled} {...{ route, refresh, user, notify }} />
     if (route === 'account') return <Account {...{ user, notify, refresh, signout }} />
     if (route === 'media') return <Media {...assets} />
-    if (!route) return <Dashboard guest={user.guest} {...{ pages, upsert, remove, notify }} />
+    if (!route) return <Dashboard guest={user.guest} {...{ pages, groups, upsert, remove, notify, apply }} />
+    if (route === 'group') {
+      const group = groups.find((item) => item.id === id)
+      if (group && extra === 'design') {
+        const template = { id: group.id, title: group.name, content: group.content, live: false, slug: '' }
+        return (
+          <Designer
+            key={id}
+            layout
+            page={template}
+            go={go}
+            notify={notify}
+            media={media}
+            pickMedia={(callback, accept = 'image') => setPicker({ callback, accept })}
+            save={async (changes) => {
+              const result = await api('/groups/' + group.id, { title: changes.title, content: changes.content })
+              apply(result)
+              return { live: false, slug: '', title: result.group.name }
+            }}
+          />
+        )
+      }
+      if (group)
+        return (
+          <GroupPage
+            group={group}
+            pages={pages}
+            notify={notify}
+            apply={apply}
+            pickMedia={(callback) => setPicker({ callback, accept: 'image' })}
+          />
+        )
+    }
     if (page) {
       if (route === 'edit')
         return (
@@ -252,7 +303,7 @@ function Workspace({ path }) {
   }
   return (
     <>
-      {!auth && route !== 'edit' && <Header {...{ user, route, logout }} />}
+      {!auth && route !== 'edit' && extra !== 'design' && <Header {...{ user, route, logout }} />}
       <Suspense fallback={loading}>{screen()}</Suspense>
       {picker && <Media {...assets} picker={picker} onClose={() => setPicker(null)} />}
       {toast && (
