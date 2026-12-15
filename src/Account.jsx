@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Copy, Download, KeyRound, UserRound, Trash2, ArrowLeft } from 'lucide-react'
+import { Copy, Download, KeyRound, UserRound, Trash2, ArrowLeft, RotateCcw } from 'lucide-react'
 import { Field, Alert, Modal, Logo } from './ui'
 import { api, go, copy } from './api'
 
@@ -129,6 +129,7 @@ export function Auth({ route, refresh, notify, user, guestDisabled }) {
 }
 export function Account({ user, notify, refresh, signout }) {
   const [mode, set] = useState(null)
+  const [confirmRestore, setConfirmRestore] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [codes, setCodes] = useState(null)
@@ -163,6 +164,21 @@ export function Account({ user, notify, refresh, signout }) {
       setBusy(false)
     }
   }
+  async function restore() {
+    setError('')
+    setBusy(true)
+    try {
+      await api('/restore', {})
+      await refresh()
+      notify('Starter pages restored')
+      setConfirmRestore(false)
+      go('/')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <main className="shell gallery account">
       <div className="headline">
@@ -177,6 +193,9 @@ export function Account({ user, notify, refresh, signout }) {
             You’re using a guest session on this browser. Sign up to keep your pages and media across devices.
             Logging in to an existing account will leave this workspace.
           </p>
+          <button className="btn" onClick={() => setConfirmRestore(true)}>
+            <RotateCcw size={16} /> Restore starter pages
+          </button>
           <div className="actions">
             <button className="btn" onClick={() => go('/login')}>
               Log in
@@ -223,6 +242,25 @@ export function Account({ user, notify, refresh, signout }) {
             </button>
           </section>
         </>
+      )}
+      {confirmRestore && (
+        <Modal title="Restore starter pages?" onClose={() => setConfirmRestore(false)}>
+          <div className="stack">
+            <p className="sub">
+              This puts the original sample projects back. Pages you added or edited, their QR codes, and
+              files you uploaded in this guest workspace are replaced.
+            </p>
+            <Alert error={error} />
+            <div className="actions">
+              <button className="btn" type="button" onClick={() => setConfirmRestore(false)}>
+                Cancel
+              </button>
+              <button className="btn primary" disabled={busy} onClick={restore}>
+                {busy ? 'Restoring…' : 'Restore'}
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
       {mode && (
         <Modal title={del ? 'Delete your account?' : 'Replace recovery codes?'} onClose={() => open(null)}>

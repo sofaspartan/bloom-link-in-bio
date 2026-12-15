@@ -63,6 +63,7 @@ import {
   X,
 } from 'lucide-react'
 import { Bio, BioIcon, arrows, galleryRatios } from './Bio'
+import { buttonIconNames, iconLabel, socialIconNames } from './icons'
 import CropDialog from './CropDialog'
 import PageLinks from './PageLinks'
 import './designer.css'
@@ -437,51 +438,81 @@ function DesignPanel({ style, update, pickMedia }) {
   )
 }
 
-const icons = [
-  'Globe',
-  'Link',
-  'ShoppingBag',
-  'Mail',
-  'Music',
-  'Camera',
-  'Briefcase',
-  'Calendar',
-  'Heart',
-  'Star',
-  'Play',
-  'FileText',
-  'Instagram',
-  'Facebook',
-  'Youtube',
-  'Github',
-  'Linkedin',
-  'Twitter',
-  'X',
-  'TikTok',
-  'Dribbble',
-  'Spotify',
-  'Behance',
-  'Pinterest',
-]
+const iconsPerPage = 18
 
-function IconPicker({ value, change, label = 'Icon', options = ['', ...icons] }) {
+function IconPicker({ value, change, label = 'Icon', options = ['', ...buttonIconNames] }) {
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(() => {
+    const index = options.indexOf(value || '')
+    return index < 0 ? 0 : Math.floor(index / iconsPerPage)
+  })
+  const needle = query.trim().toLowerCase()
+  const filtered = options.filter((icon) => iconLabel(icon).toLowerCase().includes(needle))
+  const pages = Math.max(1, Math.ceil(filtered.length / iconsPerPage))
+  const current = Math.min(page, pages - 1)
+  const visible = filtered.slice(current * iconsPerPage, current * iconsPerPage + iconsPerPage)
+  const dots =
+    pages <= 5
+      ? Array.from({ length: pages }, (_, i) => i)
+      : Array.from({ length: 5 }, (_, i) => Math.min(pages - 5, Math.max(0, current - 2)) + i)
   return (
     <div className="ds-field">
       {label}
-      <div className="ds-icon-grid" role="group" aria-label={label}>
-        {options.map((icon) => (
-          <button
-            className="ds-tool"
-            key={icon}
-            title={icon.replace(/([a-z])([A-Z])/g, '$1 $2') || 'None'}
-            aria-label={icon.replace(/([a-z])([A-Z])/g, '$1 $2') || 'None'}
-            aria-pressed={icon === (value || '')}
-            onClick={() => change(icon)}
-          >
-            {icon ? <BioIcon name={icon} size={17} /> : <X size={17} />}
-          </button>
-        ))}
-      </div>
+      {options.length > iconsPerPage && (
+        <input
+          className="field"
+          type="search"
+          placeholder="Search icons"
+          aria-label={`Search ${label.toLowerCase()}`}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setPage(0)
+          }}
+        />
+      )}
+      {visible.length ? (
+        <div className="ds-icon-grid" role="group" aria-label={label}>
+          {visible.map((icon) => (
+            <button
+              className="ds-tool"
+              key={icon || 'none'}
+              title={iconLabel(icon)}
+              aria-label={iconLabel(icon)}
+              aria-pressed={(icon || '') === (value || '')}
+              onClick={() => change(icon)}
+            >
+              {icon ? <BioIcon name={icon} size={17} /> : <X size={17} />}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="ds-note">No matching icons.</p>
+      )}
+      {pages > 1 && (
+        <nav className="ds-theme-nav" aria-label={`${label} pages`}>
+          <Tool
+            label="Previous icons"
+            icon={ChevronLeft}
+            onClick={() => setPage((current + pages - 1) % pages)}
+          />
+          {dots.map((i) => (
+            <button
+              key={i}
+              aria-label={`Icon page ${i + 1}`}
+              aria-current={i === current ? 'page' : undefined}
+              onClick={() => setPage(i)}
+            />
+          ))}
+          <span className="ds-page-count">
+            {current + 1} / {pages}
+          </span>
+          <span className="sr-only" aria-live="polite">
+            Icon page {current + 1} of {pages}
+          </span>
+          <Tool label="Next icons" icon={ChevronRight} onClick={() => setPage((current + 1) % pages)} />
+        </nav>
+      )}
     </div>
   )
 }
@@ -542,7 +573,7 @@ function ItemList({ block, setItems, pickMedia }) {
                   value={item.icon}
                   onChange={(e) => update({ icon: e.target.value })}
                 >
-                  {icons.map((key) => (
+                  {socialIconNames.map((key) => (
                     <option key={key}>{key}</option>
                   ))}
                 </select>
@@ -694,23 +725,16 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
           )}
           {type === 'link' && <IconPicker {...field('icon')} />}
           {['link', 'file'].includes(type) && (
-            <>
-              <Choices
-                label="Button arrow"
-                options={[
-                  [true, 'On'],
-                  [false, 'Off'],
-                ]}
-                {...field('showArrow', true)}
-              />
-              {block.showArrow !== false && (
-                <IconPicker
-                  label="Arrow icon"
-                  options={Object.keys(arrows)}
-                  {...field('arrow', type === 'file' ? 'Download' : 'ArrowUpRight')}
-                />
-              )}
-            </>
+            <IconPicker
+              label="Arrow icon"
+              options={['', ...Object.keys(arrows)]}
+              value={
+                block.showArrow === false
+                  ? ''
+                  : block.arrow || (type === 'file' ? 'Download' : 'ArrowUpRight')
+              }
+              change={(arrow) => update(arrow ? { arrow, showArrow: true } : { showArrow: false })}
+            />
           )}
           {['image', 'link', 'post'].includes(type) && (
             <MediaField
