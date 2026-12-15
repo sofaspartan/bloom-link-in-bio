@@ -20,7 +20,16 @@ export function BioIcon({ name, size = '1.15em' }) {
   return <Icon aria-hidden size={size} />
 }
 const str = (v) => (typeof v === 'string' ? v : '')
-const asset = (v) => (/^\/(?:gallery|api\/assets)\/[\w.-]+$/.test(str(v)) ? v : undefined)
+const asset = (v) => {
+  const value = str(v).trim()
+  if (/^\/(?:gallery|api\/assets)\/[\w.-]+$/.test(value)) return value
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href
+  } catch {
+    return undefined
+  }
+}
 const coverPhoto = (block) => block?.type === 'profile' && block.withCover && asset(block.cover)
 
 function ButtonArrow({ block }) {

@@ -358,6 +358,10 @@ h2 {
   padding: 12px 14px;
   border-bottom: 1px solid #eceef2;
   white-space: nowrap;
+  vertical-align: middle;
+}
+.group-table td:has(.sheet-input, .photo-cell, .social-pills, .row-actions) {
+  padding: 0;
 }
 .group-table th {
   font-size: 12.5px;
@@ -368,6 +372,122 @@ h2 {
   display: flex;
   gap: 2px;
   justify-content: flex-end;
+  padding: 4px 8px 4px 0;
+}
+.sheet-hint {
+  margin: -10px 0 14px;
+}
+.group-table tr.new-row td {
+  background: #fbfaff;
+}
+.group-table tbody tr:hover td {
+  background: #fafafe;
+}
+.group-table td.cell,
+.group-table th.cell {
+  padding: 0;
+}
+.sheet-input {
+  display: block;
+  width: 100%;
+  min-width: 128px;
+  border: 0;
+  background: transparent;
+  padding: 12px 14px;
+  border-radius: 0;
+}
+.sheet-input:focus {
+  background: #f4f0ff;
+}
+.photo-cell {
+  display: flex;
+  align-items: center;
+  min-width: 196px;
+}
+.photo-cell img {
+  width: 32px;
+  height: 32px;
+  margin-left: 10px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.photo-cell .sheet-input {
+  min-width: 112px;
+  flex: 1;
+}
+.social-pills {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 112px;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: #4c4e5c;
+}
+.cell-placeholder {
+  color: #8b8d99;
+}
+.social-pop {
+  position: fixed;
+  z-index: 40;
+  width: min(360px, calc(100vw - 24px));
+  padding: 12px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 16px 50px #120b2f24;
+}
+.social-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.social-pop-row select,
+.social-pop-row input {
+  min-width: 0;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid #e4e6ee;
+  border-radius: 9px;
+  background: #fff;
+}
+.social-pop-row select {
+  width: 132px;
+}
+.social-pop-row input {
+  flex: 1;
+}
+.social-pop .btn {
+  margin-top: 4px;
+}
+.drop-sheet .btn {
+  cursor: pointer;
+}
+.drop-sheet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px dashed #d5d7e2;
+  border-radius: 14px;
+  background: #fbfbfe;
+}
+.import-preview {
+  max-height: 280px;
+  margin: 12px 0;
+}
+.import-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+.import-checks label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
 }
 .text-btn {
   display: inline-flex;
@@ -1129,6 +1249,11 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 680px) {
+  .sheet-input,
+  .social-pop-row select,
+  .social-pop-row input {
+    font-size: 16px;
+  }
   h1 {
     font-size: 26px;
   }

@@ -338,6 +338,10 @@ test('page groups share a design and keep each person on their own page', async 
       location: 'Brooklyn',
       linkTitle: 'Portfolio',
       link: 'https://example.com/mia',
+      socials: [
+        { icon: 'Instagram', url: 'https://instagram.com/mia' },
+        { icon: 'email', url: 'mia@example.com' },
+      ],
     },
   })
   const jay = await owner.json(`groups/${group.id}`, {
@@ -352,6 +356,12 @@ test('page groups share a design and keep each person on their own page', async 
   const link = miaPage.content.blocks.find((block) => block.type === 'link')
   assert.equal(link.title, 'Portfolio')
   assert.equal(link.url, 'https://example.com/mia')
+  const socials = (page) => page.content.blocks.find((block) => block.type === 'socials')
+  assert.deepEqual(socials(miaPage).items, [
+    { icon: 'Instagram', url: 'https://instagram.com/mia' },
+    { icon: 'Mail', url: 'mailto:mia@example.com' },
+  ])
+  assert.deepEqual(socials(jay.pages[0]).items, [])
   assert.equal(miaPage.content.style.bg, jay.pages[0].content.style.bg)
   await owner.json(`pages/${miaPage.id}`, { content: { blocks: [] } }, 409)
   const next = structuredClone(group.content)
@@ -359,6 +369,8 @@ test('page groups share a design and keep each person on their own page', async 
   const saved = await owner.json(`groups/${group.id}`, { content: next })
   assert.equal(saved.pages.length, 2)
   for (const page of saved.pages) assert.equal(page.content.style.bg, '#123456')
+  const miaSaved = saved.pages.find((page) => page.id === miaPage.id)
+  assert.equal(socials(miaSaved).items[0].url, 'https://instagram.com/mia')
   await owner.json(`pages/${miaPage.id}`, { action: 'publish' })
   const published = await visitor.json(`public/${miaPage.slug}`)
   assert.equal(published.content.style.bg, '#123456')
@@ -376,6 +388,45 @@ test('page groups share a design and keep each person on their own page', async 
   const kept = after.pages.find((page) => page.id === miaPage.id)
   assert.equal(kept.groupId, undefined)
   assert.equal((await visitor.json(`public/${miaPage.slug}`)).title, 'Mia Chen')
+})
+
+test('a spreadsheet import creates one page per person', async () => {
+  const owner = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Cohort' })
+  const result = await owner.json(`groups/${group.id}`, {
+    action: 'import',
+    people: [
+      {
+        name: 'Ada West',
+        role: 'Editor',
+        location: 'Austin',
+        socials: [{ icon: 'instagram', url: 'instagram.com/ada' }],
+        linkTitle: 'Site',
+        link: 'ada.example',
+      },
+      { name: 'Ben Ortiz', role: 'Writer', location: 'Chicago', photo: 'https://images.example/ben.jpg' },
+      { name: 'Sam Lee', role: 'Guide', location: 'Seattle' },
+      { name: 'Sam Lee', role: 'Guide', location: 'Portland' },
+    ],
+  })
+  assert.equal(result.pages.length, 4)
+  assert.deepEqual(
+    result.group.members,
+    result.pages.map((page) => page.id),
+  )
+  const ada = result.pages[0]
+  assert.equal(ada.content.blocks.find((block) => block.type === 'socials').items[0].icon, 'Instagram')
+  assert.equal(ada.content.blocks.find((block) => block.type === 'socials').items[0].url, 'https://instagram.com/ada')
+  assert.equal(ada.content.blocks.find((block) => block.type === 'link').url, 'https://ada.example')
+  assert.equal(result.pages[1].content.blocks.find((block) => block.type === 'profile').image, 'https://images.example/ben.jpg')
+  assert.notEqual(result.pages[2].slug, result.pages[3].slug)
+  await owner.json(`groups/${group.id}`, { action: 'import', people: [] }, 400)
+  await owner.json(
+    `groups/${group.id}`,
+    { action: 'import', people: [{ name: 'No Icon', socials: [{ icon: 'NotARealNetwork', url: 'https://example.com' }] }] },
+    400,
+  )
 })
 
 test('a legacy workspace document splits on the next read', async () => {
