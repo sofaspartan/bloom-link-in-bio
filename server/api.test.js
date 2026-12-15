@@ -139,6 +139,8 @@ test('ownership, publication snapshot, QR redirects, session replacements and de
   await Promise.all([owner.json('demo', {}), other.json('demo', {})])
   await visitor.json('pages', page, 401)
   await owner.json('pages', { ...page, content: { x: 'x'.repeat(204800) } }, 413)
+  const nested = Array.from({ length: 110 }).reduce((content) => ({ content }), {})
+  await owner.json('pages', { ...page, content: nested }, 400)
   const draft = await owner.json('pages', page)
   assert.equal(draft.live, false)
   const edit = `pages/${draft.id}`
@@ -157,8 +159,8 @@ test('ownership, publication snapshot, QR redirects, session replacements and de
   await owner.json(edit, { action: 'publish', codes: [qr] })
   const steal = { codes: [{ ...qr, target: foreign.id }] }
   await other.json(`pages/${foreign.id}`, steal, 409)
-  await owner.json(edit, { content: { blocks: ['unpublished'] } })
-  assert.deepEqual((await visitor.json(publicPage)).content, page.content)
+  await owner.json(edit, { title: 'unpublished title', content: { blocks: ['unpublished'] } })
+  assert.deepEqual(await visitor.json(publicPage), { title: page.title, content: page.content, id: draft.id })
   assert.deepEqual(await visitor.json(scan), { slug: draft.slug })
   await visitor.json(events, { ...event, taps: [[10, 101]] }, 400)
   await visitor.json(events, event)
@@ -179,6 +181,21 @@ test('ownership, publication snapshot, QR redirects, session replacements and de
   await owner.json(stats, undefined, 404)
   await other.json(`pages/${foreign.id}`, steal, 409)
   await other.json('pages', page)
+})
+
+test('concurrent slug claims have one winner and release on rename', async () => {
+  const a = client(),
+    b = client()
+  await Promise.all([a.json('demo', {}), b.json('demo', {})])
+  const shared = { ...page, slug: 'shared-address' }
+  const results = await Promise.all([a.call('pages', shared), b.call('pages', shared)])
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409])
+  const [winner, loser] = results[0].ok ? [a, b] : [b, a]
+  const { id } = await results.find((result) => result.ok).json()
+  await winner.json(`pages/${id}`, { slug: 'new-address', action: 'publish' })
+  await loser.json('pages', shared)
+  await loser.json('public/shared-address', undefined, 404)
+  assert.equal((await loser.json('public/new-address')).id, id)
 })
 
 function upload(text, type) {

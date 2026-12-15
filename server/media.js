@@ -55,7 +55,11 @@ export async function upload(record, bytes, contentType) {
   const payload = await file.arrayBuffer()
   check(validType(Buffer.from(payload), type), 415, 'Choose a valid image, PDF, text file, or MP3.')
   const id = randomUUID()
-  const name = file.name.replace(/[\x00-\x1f\x7f/\\]/g, '').slice(0, 200) || 'file'
+  const name =
+    file.name
+      .replace(/[\x00-\x1f\x7f/\\]/g, '')
+      .slice(0, 200)
+      .toWellFormed() || 'file'
   const asset = { id, name, url: `/api/assets/${id}`, type, size: file.size }
   next.media.unshift(asset)
   await saveFile(id, payload)
@@ -85,10 +89,11 @@ export async function assetResponse(id) {
   check(asset, 404, 'File not found.')
   const bytes = await loadFile(id)
   check(bytes, 404, 'File not found.')
+  const disposition = asset.type === 'application/pdf' ? 'attachment' : 'inline'
   return new Response(bytes, {
     headers: {
       'Content-Type': asset.type === 'text/plain' ? 'text/plain; charset=utf-8' : asset.type,
-      'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(asset.name)}`,
+      'Content-Disposition': `${disposition}; filename*=UTF-8''${encodeURIComponent(asset.name)}`,
       'Content-Security-Policy': "sandbox; default-src 'none'",
     },
   })

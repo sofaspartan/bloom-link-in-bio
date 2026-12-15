@@ -73,17 +73,19 @@ async function signIn(record, data, response = {}, keepSessions = false) {
 async function createGuest(retries = 2) {
   const { demoPages } = await import('../src/samples.js')
   const data = newWorkspace({ guest: true, name: 'Alex Morgan', email: '' })
-  let lastUpdated = Date.now() + 1
+  const now = Date.now()
   data.pages = await Promise.all(
-    demoPages.map(async (sample) => {
+    demoPages.map(async (sample, index) => {
       const id = randomUUID()
-      const updated = (lastUpdated = Math.min(lastUpdated - 1, sample.updated || Date.now()))
+      const updated = now - index
       const slug = await demoSlug(sample.slug)
       const codes = sample.live ? [{ id: randomUUID(), name: 'Main QR code', target: id, active: true }] : []
       const page = { ...sample, id, slug, codes, updated, views: 0, clicks: 0 }
       if (sample.sampleViews != null || sample.sampleClicks != null) page.sample = true
-      if (page.live) page.published = page.content
-      else delete page.published
+      if (page.live) {
+        page.published = page.content
+        page.publishedTitle = page.title
+      } else delete page.published
       return page
     }),
   )

@@ -29,9 +29,19 @@ const update = create.partial().extend({
     .optional(),
 })
 
-export async function withTotals(page) {
+export async function withTotals({ publishedTitle, ...page }) {
   const counts = await totals(page.id)
   return { ...page, views: page.views + (counts?.views ?? 0), clicks: page.clicks + (counts?.clicks ?? 0) }
+}
+
+// Treat the editor's document shape as opaque, but ensure it can round-trip
+// through JSON and be cloned safely on subsequent workspace edits.
+function validateContent(value, depth = 0) {
+  check(depth <= 100, 400, 'Page content is nested too deeply.')
+  if (typeof value === 'number') check(Number.isFinite(value), 400, 'Invalid content number.')
+  if (value && typeof value === 'object') {
+    for (const child of Object.values(value)) validateContent(child, depth + 1)
+  }
 }
 
 export function ownedPage(data, pageId) {
@@ -43,6 +53,7 @@ export function ownedPage(data, pageId) {
 export async function editPage(record, pageId, body) {
   const { action, ...fields } = (pageId ? update : create).parse(body)
   if (fields.content) {
+    validateContent(fields.content)
     check(
       Buffer.byteLength(JSON.stringify(fields.content)) <= 200 * 1024,
       413,
@@ -59,20 +70,24 @@ export async function editPage(record, pageId, body) {
     next.pages.unshift(page)
   }
   if (action === 'delete') {
+    const deleted = await withTotals(page)
     next.pages = next.pages.filter((p) => p !== page)
     for (const p of next.pages) p.codes = p.codes.filter((code) => code.target !== pageId)
     await save(record, next)
     await remove(`stats-${pageId}`)
-    return page
+    return deleted
   }
+  if (page.live) page.publishedTitle ??= page.title
   Object.assign(page, fields, { updated: Date.now() })
   if (action === 'publish') {
     page.live = true
     page.published = page.content
+    page.publishedTitle = page.title
   }
   if (action === 'unpublish') {
     page.live = false
     delete page.published
+    delete page.publishedTitle
   }
   await save(record, next)
   return withTotals(page)
@@ -88,7 +103,7 @@ export async function publicPage(kind, value) {
   const page = data?.pages.find((p) => (kind === 'qr' ? p.id === target : p.slug === value))
   check(page?.live && page.published, 404, 'Page not found.')
   if (kind === 'qr') return { slug: page.slug }
-  return { title: page.title, id: page.id, content: page.published }
+  return { title: page.publishedTitle ?? page.title, id: page.id, content: page.published }
 }
 
 const percent = z.number().min(0).max(100)
