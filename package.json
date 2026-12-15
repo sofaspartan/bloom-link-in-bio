@@ -1,0 +1,36 @@
+{
+  "name": "bloom",
+  "version": "1.0.0",
+  "description": "Design and publish personal pages on Netlify",
+  "scripts": {
+    "test": "node --test server/*.test.js",
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://origin.cursor.com/git/shermanea411/tmp-0437e679922c4ec4.git"
+  },
+  "type": "module",
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@netlify/blobs": "^11.1.13",
+    "lucide-react": "^1.92.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-icons": "^5.7.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.4"
+  },
+  "private": true
+}

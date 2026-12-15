@@ -1,0 +1,141 @@
+import {lazy,Suspense,useCallback,useEffect,useRef,useState} from 'react'
+import {createRoot} from 'react-dom/client'
+import {CircleHelp,ChevronDown,Images,Layers,LogIn,LogOut,UserRound,UserPlus} from 'lucide-react'
+import '@fontsource-variable/inter/latin.css'
+import '@fontsource-variable/dm-sans/latin.css'
+import '@fontsource-variable/space-grotesk/latin.css'
+import './styles.css'
+import {api,go} from './api'
+import {Menu,Modal,Logo} from './ui'
+import Dashboard from './Dashboard'
+import Media from './Media'
+import {Account,Auth} from './Account'
+import PublicPage from './PublicPage'
+const Designer=lazy(()=>import('./Designer'))
+const Analytics=lazy(()=>import('./Insights').then(m=>({default:m.Analytics})))
+const QRCodes=lazy(()=>import('./Insights').then(m=>({default:m.QRCodes})))
+
+function Header({route,user,logout}){
+  const [help,show]=useState(false)
+  return <header className="top">
+    <div className="top-inner">
+      <button aria-label="Bloom home" onClick={()=>go('/')}><Logo/></button>
+      <nav aria-label="Workspace">
+        <button aria-current={route!=='media'&&route!=='account'?'page':undefined} onClick={()=>go('/')}><Layers size={18}/>Pages</button>
+        <button aria-current={route==='media'?'page':undefined} onClick={()=>go('/media')}><Images size={18}/>Media library</button>
+      </nav>
+      <div className="account-controls">
+        <button className="icon-btn" title="Help" aria-label="Help" onClick={()=>show(true)}><CircleHelp size={21}/></button>
+        <span className="separator"/>
+        <Menu label="Account menu" buttonClass="profile-button" trigger={<>
+          {user.guest?<img alt="" src="/gallery/alex.webp"/>:<span className="initial">{user.name[0].toUpperCase()}</span>}
+          <span>{user.name}</span><ChevronDown size={15}/>
+        </>} options={[
+          user.guest&&['Sign up',UserPlus,()=>go('/signup')],
+          user.guest&&['Log in',LogIn,()=>go('/login')],
+          ['Account settings',UserRound,()=>go('/account')],
+          !user.guest&&['Log out',LogOut,logout]
+        ]}/>
+      </div>
+    </div>
+    {help&&<Modal title="Getting started" onClose={()=>show(false)} width={500}>
+      <div className="guide stack">
+        <p><strong>Design a page</strong>Choose Create page, or open a page to edit. Drag in blocks, or select one to add it. In Layers you can reorder or hide them.</p>
+        <p><strong>Share your work</strong>Edits save as a draft. Publish when you want visitors to see them. Copy your link, or open Manage QR on a card to download a scannable code.</p>
+        <p><strong>Check performance</strong>Open Analytics to see visits, popular links, and where visitors interact with your page.</p>
+        {user.guest&&<><p><strong>Guest workspace</strong>These starter pages include sample analytics. Your session is tied to this browser. Sign up to keep your work.</p><button className="btn primary" onClick={()=>{show(false);go('/signup')}}>Create an account</button></>}
+      </div>
+    </Modal>}
+  </header>
+}
+
+const loading=<div className="center-message" role="status"><Logo/>Loading…</div>
+function Workspace({path}){
+  const [,route,id]=path.split('/')
+  const [data,setData]=useState(null)
+  const [error,setError]=useState('')
+  const [toast,setToast]=useState('')
+  const [picker,setPicker]=useState(null)
+  const timer=useRef()
+  const auth=['signup','login','recover'].includes(route)
+  const notify=useCallback(message=>{
+    setToast(message)
+    clearTimeout(timer.current)
+    timer.current=setTimeout(()=>setToast(''),3000)
+  },[])
+  async function refresh(){
+    const result=await api('/me')
+    setData(result)
+    return result
+  }
+  useEffect(()=>{
+    document.title=(route?route[0].toUpperCase()+route.slice(1):'My pages')+' · Bloom'
+    setPicker(null)
+    async function load(){
+      if(data?.user)return
+      let result=await api('/me')
+      if(!auth&&!result.user){
+        if(localStorage.getItem('bloom-user'))return go('/login')
+        await api('/demo',{})
+        result=await api('/me')
+        if(!result.user)throw Error('Allow cookies to open your workspace.')
+      }
+      setData(result)
+    }
+    load().catch(e=>setError(e.message))
+  },[path])
+  useEffect(()=>{
+    if(data?.user&&!data.user.guest)localStorage.setItem('bloom-user','yes')
+  },[data?.user])
+  function signout(){
+    localStorage.removeItem('bloom-user')
+    setData(null)
+    go('/login')
+  }
+  async function logout(){
+    try{await api('/logout',{});signout()}catch(e){notify(e.message)}
+  }
+  if(error)return <main className="center-message"><Logo/><p>{error}</p><button className="btn primary" onClick={()=>location.reload()}>Try again</button></main>
+  if(!data||(!data.user&&!auth))return loading
+  const {pages,media,user}=data
+  const current=pages.find(p=>p.id===id)
+  const demo=!!(user?.guest&&current?.sample&&!current.views)
+  const page=demo?{...current,views:current.sampleViews,clicks:current.sampleClicks}:current
+  const upsert=item=>setData(old=>({...old,pages:[item,...old.pages.filter(p=>p.id!==item.id)]}))
+  const remove=key=>setData(old=>({...old,pages:old.pages.filter(p=>p.id!==key).map(p=>({...p,codes:p.codes.filter(c=>c.target!==key)}))}))
+  async function save(changes){
+    const result=await api('/pages/'+page.id,changes)
+    upsert(result)
+    return result
+  }
+  const assets={media,notify,onAdd:item=>setData(old=>({...old,media:[item,...old.media]})),onRemove:key=>setData(old=>({...old,media:old.media.filter(a=>a.id!==key)}))}
+  const tools={page,pages,go,save,notify,demo}
+  function screen(){
+    if(auth)return <Auth key={route} {...{route,refresh,user,notify}}/>
+    if(route==='account')return <Account {...{user,notify,refresh,signout}}/>
+    if(route==='media')return <Media {...assets}/>
+    if(!route)return <Dashboard guest={user.guest} {...{pages,upsert,remove,notify}}/>
+    if(page){
+      if(route==='edit')return <Designer key={id} {...tools} media={media} pickMedia={(callback,accept='image')=>setPicker({callback,accept})}/>
+      if(route==='analytics')return <Analytics key={id} {...tools}/>
+      if(route==='qr')return <QRCodes key={id} {...tools}/>
+    }
+    return <main className="center-message"><h1>Page not found</h1><button className="btn primary" onClick={()=>go('/')}>Back to pages</button></main>
+  }
+  return <>
+    {!auth&&route!=='edit'&&<Header {...{user,route,logout}}/>}
+    <Suspense fallback={loading}>{screen()}</Suspense>
+    {picker&&<Media {...assets} picker={picker} onClose={()=>setPicker(null)}/>}
+    {toast&&<div className="toast" role="status">{toast}</div>}
+  </>
+}
+function App(){
+  const [path,setPath]=useState(location.pathname)
+  useEffect(()=>{
+    const change=()=>setPath(location.pathname)
+    window.addEventListener('popstate',change)
+    return ()=>window.removeEventListener('popstate',change)
+  },[])
+  return /^\/(p|q)\//.test(path)?<PublicPage key={path} path={path}/>:<Workspace path={path}/>
+}
+createRoot(document.getElementById('root')).render(<App/>)

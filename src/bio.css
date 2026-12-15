@@ -1,0 +1,44 @@
+.bio {
+  container-type:inline-size;
+  min-height:100%;
+  position:relative;
+  isolation:isolate;
+  background-position:center;
+  background-size:cover;
+  overflow-wrap:anywhere;
+}
+.bio-shade {position:absolute;inset:0;background:black;z-index:-1}
+.bio-body {
+  font:400 clamp(9px,var(--bio-size),22px)/1.45 "Inter Variable",sans-serif;
+  display:flex;flex-direction:column;gap:var(--bio-gap);
+  padding:var(--bio-top) 8% 3em;
+  text-align:var(--bio-align);
+  width:min(100%,610px);margin:auto
+}
+.bio-unit {min-width:0}
+.bio a {color:inherit;text-decoration:none;transition:opacity .15s}
+.bio a:hover {opacity:.78}
+.bio h1,.bio h2,.bio-profile,.bio-link {font-family:var(--bio-font)}
+.bio h1 {font-size:1.85em;line-height:1.16;letter-spacing:-.045em;font-weight:750}
+.bio h2 {font-size:1.24em;line-height:1.3;letter-spacing:-.025em;font-weight:700}
+.bio p {white-space:pre-wrap;font-size:.96em}
+.bio h2+p,.bio h1+p {margin-top:.25em}
+.bio-profile img {width:5.35em;height:5.35em;object-fit:cover;display:inline-block;vertical-align:top;margin-bottom:.76em}
+.bio-profile p {font:450 1em/1.35 'Inter Variable',sans-serif;letter-spacing:-.015em}
+.bio-social {display:flex;justify-content:var(--bio-align);flex-wrap:wrap;gap:.36em;margin:-.25em 0 .12em}
+.bio-social>* {display:grid;place-items:center;width:2.25em;height:2.25em}
+.bio-link,.bio a.bio-link {background:var(--bio-btn);color:var(--bio-label);display:grid;grid-template-columns:1.6em 1fr 1.6em;gap:.5em;align-items:center;justify-items:center;min-height:3.45em;font-size:1em;font-weight:620;line-height:1.25;letter-spacing:-.015em;padding:.5em 1em;border-radius:var(--bio-radius);text-align:center}
+.bio-link img {width:1.85em;height:1.85em;border-radius:20%;object-fit:cover}
+.bio-gallery {display:grid;gap:.55em}
+.bio-image,.bio-gallery img,.bio-post img {display:block;width:100%;object-fit:cover;border-radius:min(var(--bio-radius),.85em)}
+.bio-gallery img,.bio-post img {aspect-ratio:1}
+.bio-job {text-align:left}
+.bio-job small {float:right;margin:.25em 0 .5em .5em;opacity:.8}
+.bio hr {border:none;margin:.5em 0;border-top:1px solid currentColor;opacity:.25}
+.bio-post,.bio-placeholder,.bio-feed>* {display:flex;align-items:center;gap:.8em;text-align:left}
+.bio-post img {width:24%}
+.bio-post>svg {flex-shrink:0;margin-left:auto}
+.bio-placeholder {background:#85859725;padding:1em;justify-content:center;border-radius:.7em}
+.bio iframe {aspect-ratio:16/9;display:block;width:100%;border:0;border-radius:.75em}
+.bio-feed>* {padding:.55em}
+.bio-feed>:first-child {font-weight:650}
