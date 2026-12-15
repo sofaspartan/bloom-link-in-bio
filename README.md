@@ -34,7 +34,7 @@ Open the local URL Vite prints. The development server runs the same API with a 
 
 ## Operations and limits
 
-The `bloom` Blobs store holds workspace documents, lookup indexes, binary files, visit summaries and rate-limit records. Updates use strong reads and conditional writes. A workspace supports 50 pages, 100 uploaded files and 4 MiB of combined document data, with 200 KiB per page document and 50 codes per page. Concurrent changes can require a refresh.
+The `bloom` Blobs store holds workspace documents, lookup indexes, binary files, visit summaries and rate-limit records. Updates use strong reads and conditional writes. There is no limit on how many pages a workspace can hold. The workspace document itself must stay within 4 MiB, each page document within 200 KiB, with 100 uploaded files and 50 codes per page. Concurrent changes can require a refresh.
 
 The dashboard keeps cumulative counts. Detailed reports use the most recent 500 visits per page. Bounce rate is the share of visits without a link click. Time is visible time, sampled periodically and on link clicks and tab hiding. Heatmaps use normalized clicks and sampled pointer positions on the latest layout, so old positions may shift after redesigns. Scans count on the destination page. Public visits use random per-load IDs and respect Do Not Track and Global Privacy Control. No page analytics run inside the editor. Before launch, review consent and disclosure requirements for your audience, and configure suitable site-level abuse controls and storage monitoring. This design targets modest traffic; a busy page can have write contention on its analytics blob.
 

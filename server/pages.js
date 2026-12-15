@@ -75,7 +75,6 @@ export async function editPage(record, pageId, body) {
   if (pageId) {
     page = ownedPage(next, pageId)
   } else {
-    check(next.pages.length < 50, 409, 'You can have up to 50 pages.')
     page = { id: randomUUID(), live: false, codes: [], views: 0, clicks: 0 }
     next.pages.unshift(page)
   }
