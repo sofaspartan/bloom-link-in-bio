@@ -3,7 +3,7 @@ import { account, accountRoutes, authenticate } from './account.js'
 import { assetResponse, deleteAsset, maxFile, upload } from './media.js'
 import { editPage, getStats, logEvent, publicPage, withTotals } from './pages.js'
 import { local } from './store.js'
-import { ApiError, check, rateLimit } from './workspace.js'
+import { assemble, ApiError, check, rateLimit } from './workspace.js'
 
 async function readBody(request, limit) {
   let size = 0
@@ -43,7 +43,7 @@ async function dispatch(request, ip) {
     if (route === 'me' && !id) {
       if (!record)
         return Response.json({ user: null, pages: [], media: [], ...(guestDisabled && { guestDisabled }) })
-      const { user, pages, media } = record.data
+      const { user, pages, media } = await assemble(record.data)
       return Response.json({ user, pages: await Promise.all(pages.map(withTotals)), media })
     }
     if (route === 'stats' && id) {
