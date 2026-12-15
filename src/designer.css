@@ -852,28 +852,6 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.ds-share-link {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 12px;
-  background: var(--soft);
-  border-radius: 10px;
-}
-.ds-share-link a {
-  display: flex;
-  align-items: center;
-  color: var(--purple);
-}
-.ds-share-link input {
-  font: inherit;
-  font-size: 13px;
-  background: none;
-  border: none;
-  min-width: 0;
-  flex: 1;
-  text-overflow: ellipsis;
-}
 .ds-links {
   padding-top: 8px;
   border-top: 1px solid var(--ds-line);
@@ -979,6 +957,10 @@
   }
   .ds-bar .ds-status {
     font-size: 11px;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
   }
   .ds-status svg {
     width: 13px;

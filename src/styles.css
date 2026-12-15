@@ -480,6 +480,63 @@ h2 {
 .badge.live:before {
   background: #1db376;
 }
+.pending-edits {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 16px;
+  padding: 5px 10px;
+  color: #723d00;
+  background: #fff2ce;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.list .pending-edits {
+  padding: 6px;
+  bottom: 6px;
+  right: 6px;
+}
+.list .pending-edits span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.page-links {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.page-links .segmented button,
+.link-actions button {
+  flex: 1;
+  font-size: 13px;
+}
+.link-field,
+.link-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.link-field {
+  padding: 6px 8px 6px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.link-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  text-overflow: ellipsis;
+}
+.link-field a {
+  color: var(--purple);
+}
 .open-design {
   width: 100%;
   display: grid;

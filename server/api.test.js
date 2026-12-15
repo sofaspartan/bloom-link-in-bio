@@ -213,6 +213,32 @@ test('first publish provisions a QR, excludes hidden blocks and respects QR dele
   await client().json(scan, undefined, 404)
 })
 
+test('permanent links follow publication, not renamed or reused slugs', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { id } = await owner.json('pages', { ...page, slug: 'address-one' })
+  const edit = `pages/${id}`
+  const link = `link/${id}`
+  await visitor.json(link, undefined, 404)
+  await owner.json(edit, { action: 'publish' })
+  const renamed = await owner.json(edit, { slug: 'address-two' })
+  assert.equal(renamed.unpublishedChanges, false)
+  const replacement = await owner.json('pages', { ...page, slug: 'address-one' })
+  await owner.json(`pages/${replacement.id}`, { action: 'publish' })
+  const updated = await owner.json(edit, { title: 'Next version' })
+  assert.equal(updated.unpublishedChanges, true)
+  assert.deepEqual(await visitor.json(link), { id, title: page.title, content: page.content })
+  assert.equal((await owner.json(edit, { action: 'publish' })).unpublishedChanges, false)
+  assert.equal((await visitor.json(link)).title, 'Next version')
+  await owner.json(edit, { action: 'unpublish' })
+  await visitor.json(link, undefined, 404)
+  await owner.json(edit, { action: 'publish' })
+  assert.equal((await visitor.json(link)).id, id)
+  await owner.json(edit, { action: 'delete' })
+  await visitor.json(link, undefined, 404)
+})
+
 test('concurrent slug claims have one winner and release on rename', async () => {
   const a = client(),
     b = client()

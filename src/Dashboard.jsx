@@ -18,6 +18,7 @@ import {
   Plus,
   QrCode,
   SearchX,
+  Share2,
   Trash2,
   SquareDashed,
   CopyPlus,
@@ -25,6 +26,7 @@ import {
   ChevronDown,
 } from 'lucide-react'
 import { Bio } from './Bio'
+import PageLinks from './PageLinks'
 import { Alert, Dropdown, Empty, Field, Menu, Modal, SearchBox } from './ui'
 import { api, copy, go, publicURL } from './api'
 import { demoPages, templates } from './samples'
@@ -121,7 +123,8 @@ function PageDialog({ mode, page, onClose, upsert, remove, notify }) {
             </label>
             {renaming && page.live && page.slug !== slug && (
               <p className="sub">
-                Your old page link will stop working. QR codes will follow the new address.
+                Your old page link will stop working. QR codes will follow the new address. Your permanent
+                link stays the same.
               </p>
             )}
             {creating && (
@@ -202,6 +205,12 @@ function Card({ page, open, upsert, notify, guest }) {
           <Bio content={content} staticView />
         </div>
         <span className={'badge' + (live ? ' live' : '')}>{live ? 'Live' : 'Draft'}</span>
+        {page.unpublishedChanges && (
+          <span className="pending-edits" title="Unpublished changes">
+            <PenLine size={13} />
+            <span>Unpublished edits</span>
+          </span>
+        )}
         <button className="open-design" onClick={edit} aria-label={'Edit ' + title}>
           <span>
             <PenLine size={16} />
@@ -223,7 +232,8 @@ function Card({ page, open, upsert, notify, guest }) {
               ['Edit page', PenLine, edit],
               ['Page settings', Globe, () => open('rename', page)],
               live && ['View live page', ExternalLink, () => window.open(url, '_blank', 'noopener')],
-              ['Copy link', Link2, copyURL],
+              live && ['Share page', Share2, () => open('share', page)],
+              live && ['Copy link', Link2, copyURL],
               ['Manage QR', QrCode, qr],
               ['Analytics', ChartNoAxesColumn, analytics],
               ['Duplicate', CopyPlus, () => open('duplicate', page)],
@@ -232,12 +242,16 @@ function Card({ page, open, upsert, notify, guest }) {
             ]}
           />
         </div>
-        <button className="url-copy" title={`Copy ${url}${live ? '' : ' (draft)'}`} onClick={copyURL}>
+        <button
+          className="url-copy"
+          title={live ? `Copy ${url}` : 'Edit draft address'}
+          onClick={live ? copyURL : () => open('rename', page)}
+        >
           <span>
             {location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? '' : location.hostname}
             /p/{slug}
           </span>
-          <Copy size={14} />
+          {live ? <Copy size={14} /> : <PenLine size={14} />}
         </button>
         <div className="metrics">
           <button onClick={analytics} title={demo ? 'Sample views and clicks' : 'Page views and clicks'}>
@@ -376,7 +390,21 @@ export default function Dashboard({ pages, guest, notify, upsert, remove }) {
           <button onClick={() => go('/signup')}>Create an account</button> to keep your work.
         </p>
       )}
-      {dialog && <PageDialog {...dialog} {...{ upsert, remove, notify }} onClose={() => show(null)} />}
+      {dialog?.mode === 'share' ? (
+        <Modal title="Share page" onClose={() => show(null)}>
+          <div className="stack">
+            {dialog.page.unpublishedChanges && (
+              <p className="sub">
+                Visitors will see the last published version. Choose Update in the editor to include your
+                latest changes.
+              </p>
+            )}
+            <PageLinks page={dialog.page} onEdit={() => open('rename', dialog.page)} />
+          </div>
+        </Modal>
+      ) : (
+        dialog && <PageDialog {...dialog} {...{ upsert, remove, notify }} onClose={() => show(null)} />
+      )}
     </main>
   )
 }

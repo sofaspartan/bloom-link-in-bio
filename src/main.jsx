@@ -270,6 +270,6 @@ function App() {
     window.addEventListener('popstate', change)
     return () => window.removeEventListener('popstate', change)
   }, [])
-  return /^\/(p|q)\//.test(path) ? <PublicPage key={path} path={path} /> : <Workspace path={path} />
+  return /^\/(p|q|l)\//.test(path) ? <PublicPage key={path} path={path} /> : <Workspace path={path} />
 }
 createRoot(document.getElementById('root')).render(<App />)

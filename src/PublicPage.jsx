@@ -85,7 +85,8 @@ export default function PublicPage({ path }) {
       fail(true)
       return
     }
-    api((kind === 'q' ? '/qr/' : '/public/') + id)
+    const endpoint = { q: '/qr/', l: '/link/', p: '/public/' }[kind]
+    api(endpoint + id)
       .then((result) => {
         if (kind === 'q') {
           location.replace(`/p/${result.slug}?qr=${id}`)

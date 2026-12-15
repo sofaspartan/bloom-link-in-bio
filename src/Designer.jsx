@@ -18,7 +18,6 @@ import {
   ArrowUp,
   Briefcase,
   ChartNoAxesCombined,
-  Check,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -27,7 +26,6 @@ import {
   CloudUpload,
   Copy,
   CopyPlus,
-  ExternalLink,
   Eye,
   EyeOff,
   FileText,
@@ -61,6 +59,7 @@ import {
   X,
 } from 'lucide-react'
 import { Bio, BioIcon } from './Bio'
+import PageLinks from './PageLinks'
 import './designer.css'
 
 const library = {
@@ -211,6 +210,7 @@ function useDraft(page, save, notify) {
     flush,
     busy,
     status,
+    unpublishedChanges: live && (page.unpublishedChanges || status !== 'saved'),
     live,
     slug,
     error,
@@ -808,15 +808,12 @@ function DragBadge({ type }) {
   )
 }
 
-function Share({ draft, visit, close, publish, success }) {
+function Share({ page, draft, visit, close, publish, success }) {
   const dialog = useRef(null)
   const { live, slug, flush, busy, error } = draft
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(slug)
   const [confirm, setConfirm] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const url = `${window.location.origin}/p/${slug}`
-  const link = useRef(null)
   const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
 
   useEffect(() => {
@@ -825,21 +822,9 @@ function Share({ draft, visit, close, publish, success }) {
     return () => node.close()
   }, [])
 
-  async function copyURL() {
-    try {
-      await navigator.clipboard.writeText(url)
-      setCopied(true)
-    } catch {
-      link.current.focus()
-      link.current.select()
-      setCopied(document.execCommand('copy'))
-    }
-  }
-
   async function saveSlug(e) {
     e.preventDefault()
     if (valid && (await flush({ slug: value }))) {
-      setCopied(false)
       setEditing(false)
     }
   }
@@ -860,9 +845,11 @@ function Share({ draft, visit, close, publish, success }) {
           <Tool label="Close sharing" icon={X} onClick={close} />
         </div>
         <p>
-          {live
-            ? 'Anyone with this link can see your published page.'
-            : 'Publish your page to make this link available.'}
+          {!live
+            ? 'Publish your page to make this link available.'
+            : draft.unpublishedChanges
+              ? 'Visitors see the last published version. Update the page to share your latest changes.'
+              : 'Anyone with either link can see your published page.'}
         </p>
         {editing ? (
           <form onSubmit={saveSlug}>
@@ -877,7 +864,7 @@ function Share({ draft, visit, close, publish, success }) {
               {!valid
                 ? 'Use letters, numbers and single hyphens between words.'
                 : live
-                  ? 'Your previous URL will stop working immediately.'
+                  ? 'Your old page address will stop working. Your permanent link and QR codes stay the same.'
                   : `Your link will end in /p/${value}.`}
             </p>
             <div className="ds-row">
@@ -891,55 +878,19 @@ function Share({ draft, visit, close, publish, success }) {
           </form>
         ) : (
           <>
-            <div className="ds-share-link">
-              <Link2 size={17} />
-              <input
-                aria-label="Public link"
-                ref={link}
-                readOnly
-                value={url}
-                onFocus={(e) => e.target.select()}
-              />
-              <Tool
-                icon={PencilLine}
-                label="Edit URL"
-                onClick={() => {
-                  setValue(slug)
-                  setEditing(true)
-                }}
-              />
-              {live && (
-                <a
-                  aria-label="Open published page"
-                  title="Open published page"
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={17} />
-                </a>
-              )}
-            </div>
-            <button className="btn primary" disabled={busy} onClick={live ? copyURL : publish}>
-              {live ? (
-                copied ? (
-                  <>
-                    <Check size={16} />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy size={16} />
-                    Copy link
-                  </>
-                )
-              ) : (
-                <>
-                  <Rocket size={16} />
-                  Publish page
-                </>
-              )}
-            </button>
+            {(!live || draft.unpublishedChanges) && (
+              <button className="btn primary" disabled={busy} onClick={publish}>
+                <Rocket size={16} />
+                {live ? 'Update live page' : 'Publish page'}
+              </button>
+            )}
+            <PageLinks
+              page={page}
+              onEdit={() => {
+                setValue(slug)
+                setEditing(true)
+              }}
+            />
             <div className="ds-links">
               <button disabled={busy} onClick={() => visit('/qr/')}>
                 <QrCode size={18} />
@@ -1017,7 +968,10 @@ function Preview({ content, close }) {
 function Toolbar({ draft, visit, publish, preview, share }) {
   const { busy, doc, edit, status, flush, canUndo, canRedo, step, live } = draft
   const [StatusIcon, statusText] = {
-    saved: [CloudCheck, 'Draft saved'],
+    saved: [
+      CloudCheck,
+      live ? (draft.unpublishedChanges ? 'Unpublished edits' : 'Published') : 'Draft saved',
+    ],
     dirty: [CloudUpload, 'Saving…'],
     saving: [LoaderCircle, 'Saving…'],
     error: [CircleAlert, 'Retry save'],
@@ -1374,6 +1328,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
       ) : (
         modal && (
           <Share
+            page={page}
             draft={draft}
             visit={visit}
             close={() => setModal(null)}

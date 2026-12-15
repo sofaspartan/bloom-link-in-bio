@@ -37,6 +37,7 @@ async function dispatch(request, ip) {
   if (request.method === 'GET') {
     if (route === 'assets' && id) return assetResponse(id)
     if (route === 'public' && id) return Response.json(await publicPage('slug', id))
+    if (route === 'link' && id) return Response.json(await publicPage('page', id))
     if (route === 'qr' && id) return Response.json(await publicPage('qr', id))
     const record = await authenticate(request)
     if (route === 'me' && !id) {

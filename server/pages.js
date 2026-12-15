@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { read, remove, totals, write } from './store.js'
 import { ApiError, check, lookup, rateLimit, save } from './workspace.js'
@@ -29,9 +30,17 @@ const update = create.partial().extend({
     .optional(),
 })
 
-export async function withTotals({ publishedTitle, ...page }) {
+export async function withTotals(page) {
   const counts = await totals(page.id)
-  return { ...page, views: page.views + (counts?.views ?? 0), clicks: page.clicks + (counts?.clicks ?? 0) }
+  const unpublishedChanges =
+    page.live &&
+    ((page.publishedTitle ?? page.title) !== page.title || !isDeepStrictEqual(page.content, page.published))
+  return {
+    ...page,
+    unpublishedChanges,
+    views: page.views + (counts?.views ?? 0),
+    clicks: page.clicks + (counts?.clicks ?? 0),
+  }
 }
 
 // Treat the editor's document shape as opaque, but ensure it can round-trip
@@ -104,8 +113,8 @@ function activeCode(data, codeId) {
 
 export async function publicPage(kind, value) {
   const data = (await lookup(kind, value))?.data
-  const target = kind === 'qr' && activeCode(data, value)?.target
-  const page = data?.pages.find((p) => (kind === 'qr' ? p.id === target : p.slug === value))
+  const target = kind === 'qr' ? activeCode(data, value)?.target : value
+  const page = data?.pages.find((p) => (kind === 'slug' ? p.slug === value : p.id === target))
   check(page?.live && page.published, 404, 'Page not found.')
   if (kind === 'qr') return { slug: page.slug }
   const content = page.published
