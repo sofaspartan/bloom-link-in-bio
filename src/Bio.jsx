@@ -13,6 +13,16 @@ import {
   FileText,
   Link,
   ArrowUpRight,
+  ArrowRight,
+  MoveRight,
+  ChevronRight,
+  ChevronsRight,
+  CircleArrowRight,
+  CircleChevronRight,
+  ArrowDown,
+  ExternalLink,
+  Send,
+  Plus,
   Download,
   Image,
   Rss,
@@ -32,10 +42,34 @@ import {
   FaXTwitter,
 } from 'react-icons/fa6'
 import { defaults } from './samples'
+import { PhotoFrame } from './PhotoFrame'
 import '@fontsource-variable/lora'
 import './bio.css'
 
+export const arrows = {
+  ArrowUpRight,
+  ArrowRight,
+  MoveRight,
+  ChevronRight,
+  ChevronsRight,
+  CircleArrowRight,
+  CircleChevronRight,
+  ArrowDown,
+  ExternalLink,
+  Download,
+  Send,
+  Plus,
+}
+export const galleryRatios = {
+  '1 / 1': 'Square · 1:1',
+  '4 / 5': 'Portrait · 4:5',
+  '2 / 3': 'Tall · 2:3',
+  '4 / 3': 'Landscape · 4:3',
+  '3 / 2': 'Classic · 3:2',
+  '16 / 9': 'Wide · 16:9',
+}
 const icons = {
+  ...arrows,
   Globe,
   ShoppingBag,
   Mail,
@@ -67,6 +101,13 @@ export function BioIcon({ name, size = '1.15em' }) {
 }
 const str = (v) => (typeof v === 'string' ? v : '')
 const asset = (v) => (/^\/(?:gallery|api\/assets)\/[\w.-]+$/.test(str(v)) ? v : undefined)
+const coverPhoto = (block) => block?.type === 'profile' && block.withCover && asset(block.cover)
+
+function ButtonArrow({ block }) {
+  if (block.showArrow === false) return <span />
+  const fallback = block.type === 'file' ? 'Download' : 'ArrowUpRight'
+  return <BioIcon name={Object.hasOwn(arrows, str(block.arrow)) ? block.arrow : fallback} size="1.2em" />
+}
 function href(v) {
   if (asset(v)) return v
   const url = str(v).trim()
@@ -145,8 +186,9 @@ function Block({ block: b, editing, staticView }) {
     case 'profile':
       return (
         <section className="bio-profile">
+          {coverPhoto(b) && <PhotoFrame cover src={asset(b.cover)} crop={b.coverCrop} />}
           {image && b.shape !== 'none' && (
-            <img src={image} alt="" style={{ borderRadius: b.shape === 'square' ? '16%' : '50%' }} />
+            <PhotoFrame src={image} crop={b.imageCrop} shape={b.shape} radius={b.avatarRadius} />
           )}
           {title && <h1>{title}</h1>} {description && <p>{description}</p>}
         </section>
@@ -175,7 +217,7 @@ function Block({ block: b, editing, staticView }) {
             <span />
           )}
           <span>{title || url || 'Link'}</span>
-          {b.type === 'file' ? <Download size="1.2em" /> : <ArrowUpRight size="1.2em" />}
+          <ButtonArrow block={b} />
         </Anchor>
       )
     case 'image':
@@ -194,7 +236,12 @@ function Block({ block: b, editing, staticView }) {
       return items.length ? (
         <div
           className="bio-gallery"
-          style={{ gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, +b.columns || 3))},1fr)` }}
+          data-layout={b.layout === 'masonry' ? 'masonry' : 'grid'}
+          style={{
+            '--columns': Math.min(4, Math.max(1, +b.columns || 3)),
+            '--ratio': Object.hasOwn(galleryRatios, str(b.ratio)) ? b.ratio : '1 / 1',
+            '--gallery-radius': b.galleryRadius == null ? undefined : `${b.galleryRadius / 16}em`,
+          }}
         >
           {items.map((item, i) =>
             asset(item.image) ? (
@@ -273,6 +320,7 @@ export function Bio({ content, wrapBlock, staticView = false }) {
       data-align={str(s.align)}
       style={{
         backgroundColor: str(s.bg),
+        '--bio-bg': str(s.bg),
         color: str(s.text),
         backgroundImage: background ? `url("${background}")` : undefined,
         '--bio-btn': str(s.button),
@@ -291,7 +339,7 @@ export function Bio({ content, wrapBlock, staticView = false }) {
       }}
     >
       {background && <div className="bio-shade" style={{ opacity: +s.shade / 100 }} />}
-      <div className="bio-body">
+      <div className="bio-body" data-cover={!!coverPhoto(content.blocks.find((b) => b && !b.hidden))}>
         {content.blocks.map((b, i) => {
           if (!b || (b.hidden && !wrapBlock)) return null
           const node = (

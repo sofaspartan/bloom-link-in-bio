@@ -26,14 +26,17 @@ import {
   CloudUpload,
   Copy,
   CopyPlus,
+  Crop,
   Eye,
   EyeOff,
   FileText,
   GripVertical,
+  Grid2X2,
   Image,
   ImagePlus,
   Images,
   Layers3,
+  LayoutDashboard,
   Link2,
   LoaderCircle,
   Minus,
@@ -58,7 +61,8 @@ import {
   Video,
   X,
 } from 'lucide-react'
-import { Bio, BioIcon } from './Bio'
+import { Bio, BioIcon, arrows, galleryRatios } from './Bio'
+import CropDialog from './CropDialog'
 import PageLinks from './PageLinks'
 import './designer.css'
 
@@ -102,7 +106,25 @@ const themes = [
   ['Peach', '#ffebe3', '#5b2d25', '#ac412e', '#ffffff', 'Georgia', 36],
   ['Sage', '#e3efe4', '#1f4034', '#ffffff', '#1f4034', 'DM Sans', 12],
   ['Butter', '#fff1b5', '#262416', '#262416', '#fff1b5', 'Space Grotesk', 0],
+  ['Lagoon', '#d2f6f6', '#093d4a', '#086477', '#ffffff', 'DM Sans', 32],
+  ['Berry', '#521a3d', '#ffeaf4', '#ffb0d2', '#40142e', 'Georgia', 12],
+  ['Cobalt', '#2341c2', '#ffffff', '#ffffff', '#1b339c', 'Space Grotesk', 4],
+  ['Clay', '#f3dfd0', '#462d20', '#853d25', '#fffaf4', 'Georgia', 8],
+  ['Matcha', '#dceeaa', '#263411', '#31431e', '#f8ffe8', 'Inter', 20],
+  ['Ink', '#131517', '#ffffff', '#e6ff64', '#131517', 'Space Grotesk', 36],
+  ['Linen', '#f8f3e9', '#473d32', '#e3d8c4', '#3a3025', 'Georgia', 0],
+  ['Orchid', '#f6dbff', '#421c4d', '#762c8f', '#ffffff', 'DM Sans', 24],
+  ['Marine', '#102940', '#edfbff', '#86deef', '#102940', 'Inter', 10],
+  ['Rose', '#ffe4e7', '#601529', '#a61e42', '#ffffff', 'Georgia', 36],
+  ['Forest', '#153b32', '#e8fff9', '#d0e4ba', '#17382d', 'DM Sans', 6],
+  ['Paper', '#f1f0ec', '#242421', '#30302e', '#ffffff', 'Courier New', 0],
 ]
+const perPage = 6
+const themePages = Math.ceil(themes.length / perPage)
+const themeOptions = themes.map(([name, bg, text, button, buttonText, font, radius]) => ({
+  name,
+  settings: { bg, text, button, buttonText, font, radius, image: '' },
+}))
 
 // Keep undo snapshots independent of publishing state. Merge rapid edits to the same input.
 function useDraft(page, save, notify) {
@@ -256,7 +278,7 @@ function Choices({ label, value, options, change }) {
       {label}
       <div className="ds-choices" role="group" aria-label={label}>
         {options.map(([val, name, Icon]) => (
-          <button key={val} aria-pressed={val === value} onClick={() => change(val)}>
+          <button key={String(val)} aria-pressed={val === value} onClick={() => change(val)}>
             {Icon && <Icon size={16} />}
             {name}
           </button>
@@ -266,12 +288,15 @@ function Choices({ label, value, options, change }) {
   )
 }
 
-function MediaField({ label, value, change, pickMedia, file = false }) {
+function MediaField({ label, value, change, pickMedia, file = false, onCrop }) {
   return (
     <div className="ds-field">
       {label}
       <div className="ds-media">
-        <button onClick={() => pickMedia((asset) => change(asset.url), file ? 'file' : 'image')}>
+        <button
+          aria-label={`${value ? 'Replace' : 'Choose'} ${file ? 'file' : 'image'}: ${label}`}
+          onClick={() => pickMedia((asset) => change(asset.url), file ? 'file' : 'image')}
+        >
           {value && !file ? (
             <img src={value} alt="" />
           ) : file ? (
@@ -281,6 +306,7 @@ function MediaField({ label, value, change, pickMedia, file = false }) {
           )}
           {value ? 'Replace' : 'Choose'} {file ? 'file' : 'image'}
         </button>
+        {value && onCrop && <Tool label={`Crop ${label.toLowerCase()}`} icon={Crop} onClick={onCrop} />}
         {value && <Tool label={`Remove ${label.toLowerCase()}`} icon={X} onClick={() => change('')} />}
       </div>
     </div>
@@ -313,16 +339,20 @@ function Color({ label, value, change }) {
 
 function DesignPanel({ style, update, pickMedia }) {
   const field = (key) => ({ value: style[key], change: (value) => update({ [key]: value }, key) })
+  const selected = themeOptions.findIndex(({ settings }) =>
+    Object.entries(settings).every(([key, val]) => (style[key] ?? '') === val),
+  )
+  const [page, setPage] = useState(() => Math.max(0, Math.floor(selected / perPage)))
+  const start = page * perPage
   return (
     <div className="ds-panel-body">
       <section className="ds-section">
         <h3>Page themes</h3>
         <div className="ds-themes">
-          {themes.map(([name, bg, text, button, buttonText, font, radius]) => {
-            const theme = { bg, text, button, buttonText, font, radius, image: '' }
-            const active = Object.entries(theme).every(([key, val]) => (style[key] ?? '') === val)
+          {themeOptions.slice(start, start + perPage).map(({ name, settings }, index) => {
+            const { bg, text, button, font, radius } = settings
             return (
-              <button key={name} aria-pressed={active} onClick={() => update(theme)}>
+              <button key={name} aria-pressed={selected === start + index} onClick={() => update(settings)}>
                 <span style={{ backgroundColor: bg, color: text, fontFamily: fontFamily(font) }}>
                   Aa
                   <i style={{ backgroundColor: button, borderRadius: radius }} />
@@ -332,6 +362,25 @@ function DesignPanel({ style, update, pickMedia }) {
             )
           })}
         </div>
+        <nav className="ds-theme-nav" aria-label="Theme pages">
+          <Tool
+            label="Previous themes"
+            icon={ChevronLeft}
+            onClick={() => setPage((page + themePages - 1) % themePages)}
+          />
+          {Array.from({ length: themePages }, (_, i) => (
+            <button
+              key={i}
+              aria-label={`Theme page ${i + 1}`}
+              aria-current={i === page ? 'page' : undefined}
+              onClick={() => setPage(i)}
+            />
+          ))}
+          <span className="sr-only" aria-live="polite">
+            Theme page {page + 1} of {themePages}
+          </span>
+          <Tool label="Next themes" icon={ChevronRight} onClick={() => setPage((page + 1) % themePages)} />
+        </nav>
       </section>
       <section className="ds-section">
         <h3>Background</h3>
@@ -409,17 +458,17 @@ const icons = [
   'Pinterest',
 ]
 
-function IconPicker({ value, change }) {
+function IconPicker({ value, change, label = 'Icon', options = ['', ...icons] }) {
   return (
     <div className="ds-field">
-      Icon
-      <div className="ds-icon-grid">
-        {['', ...icons].map((icon) => (
+      {label}
+      <div className="ds-icon-grid" role="group" aria-label={label}>
+        {options.map((icon) => (
           <button
             className="ds-tool"
             key={icon}
-            title={icon || 'None'}
-            aria-label={icon || 'None'}
+            title={icon.replace(/([a-z])([A-Z])/g, '$1 $2') || 'None'}
+            aria-label={icon.replace(/([a-z])([A-Z])/g, '$1 $2') || 'None'}
             aria-pressed={icon === (value || '')}
             onClick={() => change(icon)}
           >
@@ -514,11 +563,80 @@ function ItemList({ block, setItems, pickMedia }) {
   )
 }
 
-function BlockPanel({ block, update, pickMedia, actions, index, count }) {
+function ProfileFields({ block, update, pickMedia }) {
+  const [cropping, setCropping] = useState(null)
+  const shape = block.shape ?? 'circle'
+  function photo(key, label) {
+    return (
+      <MediaField
+        label={label}
+        pickMedia={pickMedia}
+        value={block[key]}
+        change={(src) => update({ [key]: src, [`${key}Crop`]: undefined })}
+        onCrop={() => setCropping(key)}
+      />
+    )
+  }
+  return (
+    <>
+      <Choices
+        label="Profile layout"
+        value={!!block.withCover}
+        options={[
+          [false, 'Profile'],
+          [true, 'With cover'],
+        ]}
+        change={(withCover) => update({ withCover })}
+      />
+      {block.withCover && photo('cover', 'Cover photo')}
+      <Choices
+        label="Photo shape"
+        value={shape}
+        options={[
+          ['circle', 'Circle'],
+          ['square', 'Square'],
+          ['none', 'Hidden'],
+        ]}
+        change={(shape) => update({ shape })}
+      />
+      {shape !== 'none' && photo('image', 'Profile photo')}
+      {shape === 'square' && (
+        <Range
+          label="Photo corner radius"
+          max={50}
+          suffix="%"
+          value={block.avatarRadius ?? 16}
+          change={(avatarRadius) => update({ avatarRadius }, 'avatarRadius')}
+        />
+      )}
+      {((shape !== 'none' && block.image) || (block.withCover && block.cover)) && (
+        <p className="ds-note">
+          <Crop size={14} /> Use the crop button to zoom and reposition each photo.
+        </p>
+      )}
+      {cropping && (
+        <CropDialog
+          src={block[cropping]}
+          cover={cropping === 'cover'}
+          shape={shape}
+          radius={block.avatarRadius}
+          value={block[`${cropping}Crop`]}
+          onClose={() => setCropping(null)}
+          onApply={(crop) => {
+            update({ [`${cropping}Crop`]: crop })
+            setCropping(null)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius }) {
   const { type, hidden } = block
   const defaults = library[type][2]
-  const field = (key) => ({
-    value: block[key] ?? defaults[key],
+  const field = (key, fallback) => ({
+    value: block[key] ?? defaults[key] ?? fallback,
     change: (value) => update({ [key]: value }, key),
   })
   const isProfile = type === 'profile'
@@ -547,20 +665,7 @@ function BlockPanel({ block, update, pickMedia, actions, index, count }) {
       <div className="ds-panel-body">
         <section className="ds-section">
           {hidden && <p className="ds-note">This block is hidden from visitors.</p>}
-          {isProfile && (
-            <>
-              <MediaField label="Profile photo" pickMedia={pickMedia} {...field('image')} />
-              <Choices
-                label="Photo shape"
-                options={[
-                  ['circle', 'Circle'],
-                  ['square', 'Square'],
-                  ['none', 'Hidden'],
-                ]}
-                {...field('shape')}
-              />
-            </>
-          )}
+          {isProfile && <ProfileFields {...{ block, update, pickMedia }} />}
           {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
           {type === 'experience' && <Field label="Date" {...field('date')} />}
           {'description' in defaults && (
@@ -582,6 +687,25 @@ function BlockPanel({ block, update, pickMedia, actions, index, count }) {
             </p>
           )}
           {type === 'link' && <IconPicker {...field('icon')} />}
+          {['link', 'file'].includes(type) && (
+            <>
+              <Choices
+                label="Button arrow"
+                options={[
+                  [true, 'On'],
+                  [false, 'Off'],
+                ]}
+                {...field('showArrow', true)}
+              />
+              {block.showArrow !== false && (
+                <IconPicker
+                  label="Arrow icon"
+                  options={Object.keys(arrows)}
+                  {...field('arrow', type === 'file' ? 'Download' : 'ArrowUpRight')}
+                />
+              )}
+            </>
+          )}
           {['image', 'link', 'post'].includes(type) && (
             <MediaField
               label={type === 'link' ? 'Thumbnail' : 'Image'}
@@ -590,16 +714,47 @@ function BlockPanel({ block, update, pickMedia, actions, index, count }) {
             />
           )}
           {type === 'gallery' && (
-            <Choices
-              label="Columns"
-              options={[
-                [1, '1'],
-                [2, '2'],
-                [3, '3'],
-                [4, '4'],
-              ]}
-              {...field('columns')}
-            />
+            <>
+              <Choices
+                label="Gallery layout"
+                options={[
+                  ['grid', 'Grid', Grid2X2],
+                  ['masonry', 'Masonry', LayoutDashboard],
+                ]}
+                {...field('layout', 'grid')}
+              />
+              {block.layout !== 'masonry' && (
+                <label className="ds-field">
+                  Image ratio
+                  <select
+                    className="field"
+                    value={block.ratio ?? '1 / 1'}
+                    onChange={(e) => update({ ratio: e.target.value })}
+                  >
+                    {Object.entries(galleryRatios).map(([ratio, name]) => (
+                      <option key={ratio} value={ratio}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <Choices
+                label="Columns"
+                options={[
+                  [1, '1'],
+                  [2, '2'],
+                  [3, '3'],
+                  [4, '4'],
+                ]}
+                {...field('columns')}
+              />
+              <Range
+                label="Image corner radius"
+                max={40}
+                {...field('galleryRadius', Math.min(pageRadius ?? 14, 14))}
+              />
+            </>
           )}
           {'items' in defaults && (
             <ItemList block={block} pickMedia={pickMedia} setItems={(items, key) => update({ items }, key)} />
@@ -1307,6 +1462,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
                 <BlockPanel
                   key={block.id}
                   block={block}
+                  pageRadius={style.radius}
                   index={index}
                   count={blocks.length}
                   update={(attrs, key) => update(selected, attrs, key)}
