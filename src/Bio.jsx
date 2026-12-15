@@ -258,8 +258,24 @@ function Block({ block: b, editing, staticView }) {
           </div>
         )
       )
-    case 'divider':
-      return <hr />
+    case 'divider': {
+      const thickness = Math.min(12, Math.max(1, +b.thickness || 1))
+      const lineStyle = b.lineStyle === 'dashed' || b.lineStyle === 'dotted' ? b.lineStyle : 'solid'
+      const lineColor = /^#[\da-f]{6}$/i.test(str(b.lineColor)) ? b.lineColor : 'currentColor'
+      const opacity = Math.min(100, Math.max(8, +b.lineOpacity || 25)) / 100
+      const width = { medium: '68%', short: '38%' }[b.lineWidth] || '100%'
+      return (
+        <hr
+          style={{
+            borderTopWidth: thickness,
+            borderTopStyle: lineStyle,
+            borderTopColor: lineColor,
+            opacity,
+            width,
+          }}
+        />
+      )
+    }
     case 'spacer':
       return <div style={{ height: `${+b.height / 16}em` }} />
     case 'experience':
@@ -310,6 +326,7 @@ function Block({ block: b, editing, staticView }) {
 
 export function Bio({ content, wrapBlock, staticView = false }) {
   const s = { ...defaults, ...content.style }
+  const align = s.align === 'left' || s.align === 'right' ? s.align : 'center'
   const background = asset(s.image)
   const font = ['Inter', 'Georgia', 'DM Sans', 'Space Grotesk', 'Courier New'].includes(s.font)
     ? s.font
@@ -317,7 +334,7 @@ export function Bio({ content, wrapBlock, staticView = false }) {
   return (
     <div
       className="bio"
-      data-align={str(s.align)}
+      data-align={align}
       style={{
         backgroundColor: str(s.bg),
         '--bio-bg': str(s.bg),
@@ -328,7 +345,8 @@ export function Bio({ content, wrapBlock, staticView = false }) {
         '--bio-gap': `${s.gap / 16}em`,
         '--bio-radius': `${s.radius / 16}em`,
         '--bio-top': `${s.top / 16}em`,
-        '--bio-align': s.align === 'left' ? 'left' : 'center',
+        '--bio-align': align,
+        '--bio-pack': align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center',
         '--bio-size': `${+s.size}px`,
         '--bio-font':
           font === 'Georgia'
