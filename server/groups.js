@@ -92,7 +92,11 @@ export function applyFields(template, fields) {
     if (fields.name) block.title = fields.name
     const detail = [fields.role, fields.location].filter(Boolean).join(' · ')
     if (detail) block.description = detail
-    if (fields.photo) block.image = fields.photo
+    if (fields.photo) {
+      if (block.image !== fields.photo) delete block.imageCrop
+      block.image = fields.photo
+      if (block.shape === 'none') block.shape = 'circle'
+    }
   }
   const blocks = content.blocks ?? []
   content.blocks = blocks

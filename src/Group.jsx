@@ -532,20 +532,20 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             <input
               className="sheet-input"
               data-col="photo"
-              aria-label={`Photo for ${label}`}
+              aria-label={`Profile photo for ${label}`}
               placeholder={isNew ? 'https://' : ''}
               spellCheck={false}
               value={fields.photo}
               onChange={(event) => (page ? edit(page, { ...fields, photo: event.target.value }) : editFresh({ ...fields, photo: event.target.value }))}
             />
-            <button type="button" className="icon-btn" aria-label={`Choose photo for ${label}`} onClick={() => choosePhoto(page)}>
+            <button type="button" className="icon-btn" aria-label={`Choose profile photo for ${label}`} onClick={() => choosePhoto(page)}>
               <ImagePlus size={16} />
             </button>
             {fields.photo && (
               <button
                 type="button"
                 className="icon-btn"
-                aria-label={`Remove photo for ${label}`}
+                aria-label={`Remove profile photo for ${label}`}
                 onClick={() => (page ? edit(page, { ...fields, photo: '' }) : editFresh({ ...fields, photo: '' }))}
               >
                 <X size={16} />
@@ -663,8 +663,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
         </div>
       </div>
       <p className="sub group-note">
-        Name, role, location, photo, social links, and the first link belong to each person. Colors, type, and the
-        other blocks are shared. A design change shows up as unpublished edits on live pages.
+        Name, role, location, profile photo, social links, and the first link belong to each person. The profile
+        photo fills the profile picture, not the cover. Colors, type, and the other blocks are shared. A design
+        change shows up as unpublished edits on live pages.
       </p>
       <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
       <Alert error={dialog ? '' : error} />
@@ -676,7 +677,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
               <th>Name</th>
               <th>Role</th>
               <th>Location</th>
-              <th>Photo</th>
+              <th>Profile photo</th>
               <th>Socials</th>
               <th>Link label</th>
               <th>Link</th>
