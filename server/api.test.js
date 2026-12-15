@@ -1,0 +1,239 @@
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setEnvironmentContext } from '@netlify/blobs'
+import { BlobsServer } from '@netlify/blobs/server'
+import api from '../netlify/functions/api.js'
+import { demoPages } from '../src/samples.js'
+
+const cwd = process.cwd()
+const temp = mkdtempSync(join(tmpdir(), 'bloom-tests-'))
+process.chdir(temp)
+process.env.LOCAL_DEV = '1'
+after(() => {
+  process.chdir(cwd)
+  rmSync(temp, { recursive: true, force: true })
+})
+
+const account = { name: 'Test User', email: 'user@example.org', password: 'a test password' }
+const page = { title: 'A page', slug: 'test-page', content: { blocks: [{ value: 'before' }], style: {} } }
+const event = {
+  session: randomUUID(),
+  seconds: 12,
+  clicks: { contact: 3 },
+  taps: [[0, 100]],
+  moves: [[22, 80]],
+}
+
+function client(cookie = '') {
+  const ip = randomUUID()
+  async function call(path, body, headers = {}) {
+    const post = body !== undefined
+    const multipart = body instanceof FormData
+    const response = await api(
+      new Request(`https://example.org/api/${path}`, {
+        method: post ? 'POST' : 'GET',
+        headers: {
+          cookie,
+          origin: 'https://example.org',
+          ...(post && !multipart && { 'content-type': 'application/json' }),
+          ...headers,
+        },
+        body: multipart ? body : JSON.stringify(body),
+      }),
+      { ip },
+    )
+    if (response.headers.has('Set-Cookie')) cookie = response.headers.get('Set-Cookie').split(';')[0]
+    return response
+  }
+  async function json(path, body, status = 200) {
+    const response = await call(path, body)
+    const result = await response.json()
+    assert.equal(response.status, status, `${path}: ${result.error ?? 'request succeeded'}`)
+    if (status >= 400) assert.ok(result.error)
+    return result
+  }
+  return { call, json, cookie: () => cookie }
+}
+
+test('logged-out signup, session revocation, recovery rotation and account deletion', async () => {
+  const a = client()
+  assert.deepEqual(await a.json('me'), { user: null, pages: [], media: [] })
+  const cross = await a.call('signup', account, { origin: 'https://other.example' })
+  assert.equal(cross.status, 403)
+  await a.json('signup', { ...account, password: 'bad' }, 400)
+  const { codes } = await a.json('signup', account)
+  assert.equal(new Set(codes).size, 8)
+  const old = client(a.cookie())
+  const me = await a.json('me')
+  assert.deepEqual(me.user, { name: account.name, email: account.email })
+  await client().json('signup', { ...account, email: account.email.toUpperCase() }, 409)
+  await a.json('logout', {})
+  assert.equal((await old.json('me')).user, null)
+  const { email, password } = account
+  await a.json('login', { email, password })
+  const stale = client(a.cookie())
+  await a.json('codes', { current: 'incorrect' }, 401)
+  const rotated = await a.json('codes', { current: password })
+  const b = client()
+  await b.json('recover', { email, code: codes[0], password }, 401)
+  const recovered = await b.json('recover', { email, code: rotated.codes[0], password: 'changed password' })
+  assert.notDeepEqual(recovered.codes, rotated.codes)
+  assert.equal((await stale.json('me')).user, null)
+  await b.json('recover', { email, code: rotated.codes[1], password }, 401)
+  await b.json('account', {
+    name: 'Updated',
+    email: 'new@example.org',
+    current: 'changed password',
+    password,
+  })
+  await b.json('logout', {})
+  await b.json('login', { email, password }, 401)
+  await b.json('login', { email: 'new@example.org', password })
+  await b.json('delete-account', { current: password })
+  assert.equal((await b.json('me')).user, null)
+  await b.json('login', { email: 'new@example.org', password }, 401)
+})
+
+test('seeded workspaces are separate, ordered, idempotent and upgraded in place', async () => {
+  const a = client(),
+    b = client()
+  await a.json('demo', {})
+  const { user, pages } = await a.json('me')
+  assert.deepEqual(user, { guest: true, name: 'Alex Morgan', email: '' })
+  assert.deepEqual(
+    pages.map((p) => p.slug),
+    demoPages.map((p) => p.slug),
+  )
+  for (const [index, item] of pages.entries()) {
+    if (index) assert.ok(item.updated < pages[index - 1].updated)
+    assert.equal(item.views, 0)
+    assert.equal(item.clicks, 0)
+    assert.equal(item.sampleViews, demoPages[index].sampleViews)
+    if (item.live) {
+      assert.deepEqual(item.published, item.content)
+      assert.deepEqual(await b.json(`qr/${item.codes[0].id}`), { slug: item.slug })
+    }
+  }
+  await a.json('demo', {})
+  assert.deepEqual((await a.json('me')).pages, pages)
+  await b.json('demo', {})
+  const bPages = (await b.json('me')).pages
+  for (const [index, item] of bPages.entries()) {
+    assert.ok(item.slug.startsWith(`${pages[index].slug}-`))
+    assert.notEqual(item.id, pages[index].id)
+  }
+  const guest = client(a.cookie())
+  await a.json('signup', { ...account, email: 'upgrade@example.org' })
+  assert.equal((await guest.json('me')).user, null)
+  assert.deepEqual((await a.json('me')).pages, pages)
+})
+
+test('ownership, publication snapshot, QR redirects, session replacements and deletion', async () => {
+  const owner = client(),
+    other = client(),
+    visitor = client()
+  await Promise.all([owner.json('demo', {}), other.json('demo', {})])
+  await visitor.json('pages', page, 401)
+  await owner.json('pages', { ...page, content: { x: 'x'.repeat(204800) } }, 413)
+  const draft = await owner.json('pages', page)
+  assert.equal(draft.live, false)
+  const edit = `pages/${draft.id}`
+  const stats = `stats/${draft.id}`
+  const events = `events/${draft.id}`
+  const publicPage = `public/${draft.slug}`
+  await visitor.json(publicPage, undefined, 404)
+  await visitor.json(events, event, 404)
+  await other.json(edit, { action: 'publish' }, 404)
+  await other.json(stats, undefined, 404)
+  await other.json('pages', page, 409)
+  const foreign = (await other.json('me')).pages[0]
+  const qr = { id: randomUUID(), name: 'Scan', active: true, target: draft.id }
+  const scan = `qr/${qr.id}`
+  await owner.json(edit, { codes: [{ ...qr, target: foreign.id }] }, 400)
+  await owner.json(edit, { action: 'publish', codes: [qr] })
+  const steal = { codes: [{ ...qr, target: foreign.id }] }
+  await other.json(`pages/${foreign.id}`, steal, 409)
+  await owner.json(edit, { content: { blocks: ['unpublished'] } })
+  assert.deepEqual((await visitor.json(publicPage)).content, page.content)
+  assert.deepEqual(await visitor.json(scan), { slug: draft.slug })
+  await visitor.json(events, { ...event, taps: [[10, 101]] }, 400)
+  await visitor.json(events, event)
+  await visitor.json(events, { ...event, clicks: { about: 2 }, qr: qr.id })
+  const { sessions } = await owner.json(stats)
+  assert.equal(sessions.length, 1)
+  assert.equal(sessions[0].qr, qr.id)
+  assert.equal(typeof sessions[0].at, 'number')
+  const updated = (await owner.json('me')).pages.find((p) => p.id === draft.id)
+  assert.equal(updated.views, 1)
+  assert.equal(updated.clicks, 2)
+  await owner.json(edit, { codes: [{ ...qr, active: false }] })
+  await visitor.json(scan, undefined, 404)
+  await owner.json(edit, { codes: [qr], action: 'unpublish' })
+  await visitor.json(scan, undefined, 404)
+  await visitor.json(publicPage, undefined, 404)
+  await owner.json(edit, { action: 'delete' })
+  await owner.json(stats, undefined, 404)
+  await other.json(`pages/${foreign.id}`, steal, 409)
+  await other.json('pages', page)
+})
+
+function upload(text, type) {
+  const form = new FormData()
+  form.set('file', new File([text], 'upload', { type }))
+  return form
+}
+
+test('media type, size, public delivery and owner-only deletion', async () => {
+  const a = client(),
+    b = client()
+  await a.json('demo', {})
+  await b.json('demo', {})
+  await a.json('media', upload('<svg/>', 'image/svg+xml'), 415)
+  await a.json('media', upload('not a png', 'image/png'), 415)
+  await a.json('media', upload('a'.repeat(4 * 1024 ** 2 + 1), 'text/plain'), 413)
+  const asset = await a.json('media', upload('hello!', 'text/plain'))
+  assert.deepEqual((await a.json('me')).media, [asset])
+  const get = asset.url.slice('/api/'.length)
+  const result = await client().call(get)
+  assert.equal(await result.text(), 'hello!')
+  assert.equal(result.headers.get('X-Content-Type-Options'), 'nosniff')
+  await b.json(`media/${asset.id}`, { action: 'delete' }, 404)
+  await a.json(`media/${asset.id}`, { action: 'delete' })
+  await b.json(get, undefined, 404)
+})
+
+test('recovery attempts are rate limited', async () => {
+  const a = client()
+  const body = { email: 'unknown@example.org', code: 'invalid', password: account.password }
+  for (let i = 0; i < 10; i++) await a.json('recover', body, 401)
+  await a.json('recover', body, 429)
+})
+
+test('Netlify Blobs adapter supports production cookies, metadata counters and binary files', async (t) => {
+  const server = new BlobsServer({ directory: join(temp, 'blobs'), logger: () => {} })
+  const { port } = await server.start()
+  t.after(async () => {
+    process.env.LOCAL_DEV = '1'
+    await server.stop()
+  })
+  delete process.env.LOCAL_DEV
+  const edgeURL = `http://127.0.0.1:${port}`
+  setEnvironmentContext({ edgeURL, uncachedEdgeURL: edgeURL, token: 'test', siteID: 'test' })
+  const a = client()
+  const result = await a.call('signup', account)
+  assert.equal(result.status, 200)
+  const cookie = result.headers.get('Set-Cookie')
+  assert.match(cookie, /^__Host-bloom=/)
+  assert.match(cookie, /; Secure/)
+  assert.match(cookie, /; HttpOnly/)
+  const { id } = await a.json('pages', page)
+  await a.json(`pages/${id}`, { action: 'publish' })
+  await a.json(`events/${id}`, event)
+  assert.equal((await a.json('me')).pages[0].clicks, 3)
+  const asset = await a.json('media', upload('file', 'text/plain'))
+  assert.equal(await (await client().call(`assets/${asset.id}`)).text(), 'file')
+})

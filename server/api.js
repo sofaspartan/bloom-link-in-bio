@@ -1,0 +1,98 @@
+import { ZodError } from 'zod'
+import { account, accountRoutes, authenticate } from './account.js'
+import { assetResponse, deleteAsset, maxFile, upload } from './media.js'
+import { editPage, getStats, logEvent, publicPage, withTotals } from './pages.js'
+import { local } from './store.js'
+import { ApiError, check, rateLimit } from './workspace.js'
+
+async function readBody(request, limit) {
+  let size = 0
+  const chunks = []
+  check(Number(request.headers.get('Content-Length')) <= limit, 413, 'Request is too large.')
+  for await (const chunk of request.body ?? []) {
+    size += chunk.length
+    check(size <= limit, 413, 'Request is too large.')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
+async function jsonBody(request) {
+  if (!request.body) return {}
+  check(/^application\/json(?:;|$)/i.test(request.headers.get('content-type') ?? ''), 415, 'Expected JSON.')
+  const bytes = await readBody(request, 256 * 1024)
+  try {
+    return JSON.parse(bytes.toString('utf8'))
+  } catch {
+    throw new ApiError(400, 'Invalid JSON.')
+  }
+}
+
+async function dispatch(request, ip) {
+  const url = new URL(request.url)
+  const match = /^\/api\/([a-z-]+)(?:\/([a-z0-9-]{1,80}))?$/.exec(url.pathname)
+  check(match, 404, 'Not found.')
+  const [, route, id] = match
+  if (request.method === 'GET') {
+    if (route === 'assets' && id) return assetResponse(id)
+    if (route === 'public' && id) return Response.json(await publicPage('slug', id))
+    if (route === 'qr' && id) return Response.json(await publicPage('qr', id))
+    const record = await authenticate(request)
+    if (route === 'me' && !id) {
+      if (!record) return Response.json({ user: null, pages: [], media: [] })
+      const { user, pages, media } = record.data
+      return Response.json({ user, pages: await Promise.all(pages.map(withTotals)), media })
+    }
+    if (route === 'stats' && id) {
+      check(record, 401, 'Please sign in.')
+      return Response.json(await getStats(record.data, id))
+    }
+    throw new ApiError(404, 'Not found.')
+  }
+
+  check(request.method === 'POST', 405, 'Method not allowed.')
+  const origin = request.headers.get('Origin')
+  const site = request.headers.get('Sec-Fetch-Site')
+  const sameOrigin = origin === url.origin || (local() && origin === `https://${url.host}`)
+  check(
+    (!origin || sameOrigin) && (!site || site === 'same-origin' || site === 'none'),
+    403,
+    'Cross-origin request denied.',
+  )
+
+  if (route === 'events' && id) return Response.json(await logEvent(id, await jsonBody(request), ip))
+  const record = await authenticate(request)
+  if (accountRoutes.includes(route) && !id) return account(route, await jsonBody(request), record, ip)
+  check(record, 401, 'Please sign in.')
+  await rateLimit(`edits:${record.data.id}`, 180, 60000)
+  if (route === 'media' && !id) {
+    const type = request.headers.get('content-type')
+    check(/^multipart\/form-data;/i.test(type), 415, 'Expected a file upload.')
+    return Response.json(await upload(record, await readBody(request, maxFile + 65536), type))
+  }
+  if (route === 'media') return Response.json(await deleteAsset(record, id, await jsonBody(request)))
+  if (route === 'pages') return Response.json(await editPage(record, id, await jsonBody(request)))
+  throw new ApiError(404, 'Not found.')
+}
+
+export async function handle(request, ip) {
+  let response
+  try {
+    response = await dispatch(request, ip)
+  } catch (error) {
+    if (error instanceof ApiError)
+      response = Response.json({ error: error.message }, { status: error.status })
+    else if (error instanceof ZodError) {
+      const field = error.issues[0]?.path[0]
+      response = Response.json({ error: field ? `Invalid ${field}.` : 'Invalid request.' }, { status: 400 })
+    } else if (error instanceof RangeError) {
+      response = Response.json({ error: 'Invalid value or nesting depth.' }, { status: 400 })
+    } else {
+      console.error('Bloom API error:', error.name, error.code)
+      response = Response.json({ error: 'Unable to process your request.' }, { status: 500 })
+    }
+  }
+  response.headers.set('Cache-Control', 'private, no-store')
+  response.headers.set('X-Content-Type-Options', 'nosniff')
+  return response
+}
