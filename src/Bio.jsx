@@ -102,6 +102,17 @@ export function BioIcon({ name, size = '1.15em' }) {
 const str = (v) => (typeof v === 'string' ? v : '')
 const asset = (v) => (/^\/(?:gallery|api\/assets)\/[\w.-]+$/.test(str(v)) ? v : undefined)
 const coverPhoto = (block) => block?.type === 'profile' && block.withCover && asset(block.cover)
+const centeredBlocks = new Set(['link', 'file', 'video'])
+const leadingBlocks = new Set(['post', 'rss', 'experience'])
+
+// A block keeps its own alignment. Older pages still fall back to the page
+// setting, and buttons, posts, and roles keep the alignment they already had.
+export function blockAlign(block, pageAlign) {
+  if (block?.align === 'left' || block?.align === 'center' || block?.align === 'right') return block.align
+  if (centeredBlocks.has(block?.type)) return 'center'
+  if (leadingBlocks.has(block?.type)) return 'left'
+  return pageAlign === 'left' || pageAlign === 'right' ? pageAlign : 'center'
+}
 
 function ButtonArrow({ block }) {
   if (block.showArrow === false) return <span />
@@ -281,7 +292,11 @@ function Block({ block: b, editing, staticView }) {
     case 'experience':
       return (
         <article className="bio-job">
-          <small>{str(b.date)}</small> <h2>{title}</h2> <p>{description}</p>
+          <div className="bio-job-line">
+            <h2>{title}</h2>
+            {str(b.date) && <small>{str(b.date)}</small>}
+          </div>
+          {description && <p>{description}</p>}
         </article>
       )
     case 'text':
@@ -326,7 +341,7 @@ function Block({ block: b, editing, staticView }) {
 
 export function Bio({ content, wrapBlock, staticView = false }) {
   const s = { ...defaults, ...content.style }
-  const align = s.align === 'left' || s.align === 'right' ? s.align : 'center'
+  const pageAlign = s.align === 'left' || s.align === 'right' ? s.align : 'center'
   const background = asset(s.image)
   const font = ['Inter', 'Georgia', 'DM Sans', 'Space Grotesk', 'Courier New'].includes(s.font)
     ? s.font
@@ -334,7 +349,7 @@ export function Bio({ content, wrapBlock, staticView = false }) {
   return (
     <div
       className="bio"
-      data-align={align}
+      data-align={pageAlign}
       style={{
         backgroundColor: str(s.bg),
         '--bio-bg': str(s.bg),
@@ -345,8 +360,6 @@ export function Bio({ content, wrapBlock, staticView = false }) {
         '--bio-gap': `${s.gap / 16}em`,
         '--bio-radius': `${s.radius / 16}em`,
         '--bio-top': `${s.top / 16}em`,
-        '--bio-align': align,
-        '--bio-pack': align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center',
         '--bio-size': `${+s.size}px`,
         '--bio-font':
           font === 'Georgia'
@@ -360,8 +373,18 @@ export function Bio({ content, wrapBlock, staticView = false }) {
       <div className="bio-body" data-cover={!!coverPhoto(content.blocks.find((b) => b && !b.hidden))}>
         {content.blocks.map((b, i) => {
           if (!b || (b.hidden && !wrapBlock)) return null
+          const align = blockAlign(b, pageAlign)
           const node = (
-            <div key={str(b.id) || i} data-block={str(b.id)} className="bio-unit">
+            <div
+              key={str(b.id) || i}
+              data-block={str(b.id)}
+              data-align={align}
+              className="bio-unit"
+              style={{
+                '--unit-align': align,
+                '--unit-pack': align === 'left' ? 'flex-start' : align === 'right' ? 'flex-end' : 'center',
+              }}
+            >
               <Block block={b} editing={!!wrapBlock} staticView={staticView} />
             </div>
           )
