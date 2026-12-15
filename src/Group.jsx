@@ -1,60 +1,403 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ChartNoAxesColumn,
+  Download,
   Eye,
   EyeOff,
+  FileSpreadsheet,
   ImagePlus,
   Palette,
-  PenLine,
   Plus,
   QrCode,
   Trash2,
+  X,
 } from 'lucide-react'
 import { api, go, publicURL } from './api'
-import { Alert, Field, Modal } from './ui'
+import { BioIcon } from './Bio'
+import { iconLabel } from './icons'
+import { normalizeLink, normalizePhoto, parseDelimited, rowsToPeople, socialIcon, socialIcons, templateCsv } from './sheet'
+import { Alert, Modal } from './ui'
 
-const empty = { name: '', role: '', location: '', photo: '', linkTitle: '', link: '' }
+function emptyPerson() {
+  return { name: '', role: '', location: '', photo: '', linkTitle: '', link: '', socials: [] }
+}
 
 function personFrom(page) {
-  return { ...empty, ...page?.fields, name: page?.fields?.name || page?.title || '' }
+  const fields = page?.fields ?? {}
+  return {
+    ...emptyPerson(),
+    ...fields,
+    name: fields.name || page?.title || '',
+    socials: Array.isArray(fields.socials)
+      ? fields.socials.map((item) => ({ icon: item.icon || 'Globe', url: item.url || '' }))
+      : [],
+  }
+}
+
+function personPayload(fields) {
+  return {
+    name: fields.name.trim(),
+    role: fields.role.trim(),
+    location: fields.location.trim(),
+    photo: normalizePhoto(fields.photo) ?? fields.photo.trim(),
+    linkTitle: fields.linkTitle.trim(),
+    link: normalizeLink(fields.link) ?? fields.link.trim(),
+    socials: (fields.socials ?? [])
+      .filter((item) => item.url.trim())
+      .slice(0, 8)
+      .map((item) => ({
+        icon: socialIcon(item.icon) || item.icon,
+        url: normalizeLink(item.url) ?? item.url.trim(),
+      })),
+  }
+}
+
+function signature(fields) {
+  return JSON.stringify(personPayload(fields))
+}
+
+function hasDetails(fields) {
+  const payload = personPayload(fields)
+  return Boolean(payload.role || payload.location || payload.photo || payload.link || payload.linkTitle || payload.socials.length)
+}
+
+function orderedMembers(group, pages, hiddenId) {
+  const mine = pages.filter((page) => page.groupId === group.id)
+  const byId = new Map(mine.map((page) => [page.id, page]))
+  const ordered = []
+  const seen = new Set()
+  for (const id of group.members ?? []) {
+    const page = byId.get(id)
+    if (!page || page.id === hiddenId) continue
+    seen.add(page.id)
+    ordered.push(page)
+  }
+  for (const page of mine) {
+    if (seen.has(page.id) || page.id === hiddenId) continue
+    ordered.push(page)
+  }
+  return ordered
+}
+
+function downloadTemplate() {
+  const blob = new Blob([templateCsv()], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'bloom-people.csv'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+async function rowsFromFile(file) {
+  const lower = file.name.toLowerCase()
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+    const { readSheet } = await import('read-excel-file/browser')
+    return readSheet(file)
+  }
+  return parseDelimited(await file.text())
+}
+
+function SocialPop({ anchor, initial, onDismiss }) {
+  const [items, setItems] = useState(initial.length ? initial : [{ icon: 'Instagram', url: '' }])
+  const [box, setBox] = useState(null)
+  const pop = useRef(null)
+  const latest = useRef(items)
+  const dismiss = useRef(onDismiss)
+  latest.current = items
+  dismiss.current = onDismiss
+  useLayoutEffect(() => {
+    function place() {
+      const rect = anchor.getBoundingClientRect()
+      const width = Math.min(360, window.innerWidth - 24)
+      setBox({
+        top: Math.min(rect.bottom + 6, window.innerHeight - 280),
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+      })
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
+  }, [anchor])
+  useEffect(() => {
+    const node = pop.current
+    node?.querySelector('input')?.focus()
+    function outside(event) {
+      if (node?.contains(event.target) || anchor.contains(event.target)) return
+      dismiss.current(cleaned(latest.current))
+    }
+    function escape(event) {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        dismiss.current(cleaned(latest.current))
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [anchor])
+  function update(index, partial) {
+    setItems((current) => current.map((item, i) => (i === index ? { ...item, ...partial } : item)))
+  }
+  return createPortal(
+    <div ref={pop} className="social-pop" style={box ?? { visibility: 'hidden' }} role="dialog" aria-label="Social links">
+      {items.map((item, index) => (
+        <div className="social-pop-row" key={index}>
+          <BioIcon name={item.icon} size={18} />
+          <select aria-label={`Social icon ${index + 1}`} value={item.icon} onChange={(e) => update(index, { icon: e.target.value })}>
+            {socialIcons.map((name) => (
+              <option key={name} value={name}>
+                {iconLabel(name)}
+              </option>
+            ))}
+          </select>
+          <input
+            aria-label={`Social link ${index + 1}`}
+            value={item.url}
+            placeholder="https://"
+            spellCheck={false}
+            onChange={(e) => update(index, { url: e.target.value })}
+          />
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Remove social link ${index + 1}`}
+            onClick={() => setItems((current) => current.filter((_, i) => i !== index))}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="btn"
+        disabled={items.length >= 8}
+        onClick={() => {
+          const icon = ['Instagram', 'Linkedin', 'Mail', 'Github', 'Youtube', 'TikTok', 'Globe', 'X'].find(
+            (name) => !items.some((item) => item.icon === name),
+          )
+          setItems((current) => [...current, { icon: icon || 'Globe', url: '' }])
+        }}
+      >
+        <Plus size={16} /> Add social
+      </button>
+      <button type="button" className="btn primary" onClick={() => dismiss.current(cleaned(items))}>
+        Done
+      </button>
+    </div>,
+    document.body,
+  )
+}
+
+function cleaned(items) {
+  return items
+    .filter((item) => item.url.trim())
+    .slice(0, 8)
+    .map((item) => ({ icon: socialIcon(item.icon) || item.icon, url: item.url.trim() }))
 }
 
 export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
-  const members = pages.filter((page) => page.groupId === group.id)
+  const [fresh, setFresh] = useState(emptyPerson)
+  const [drafts, setDrafts] = useState({})
+  const [draftPageId, setDraftPageId] = useState(null)
+  const [saving, setSaving] = useState(null)
   const [dialog, setDialog] = useState(null)
-  const [form, setForm] = useState(empty)
+  const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const editing = dialog?.page
-
-  function openPerson(page) {
-    setError('')
-    setForm(page ? personFrom(page) : empty)
-    setDialog({ page })
+  const [socialFor, setSocialFor] = useState(null)
+  const freshRef = useRef(fresh)
+  const draftsRef = useRef(drafts)
+  const createdRef = useRef(null)
+  const lastFields = useRef(new Map())
+  const savedRef = useRef(new Map())
+  const queues = useRef(new Map())
+  const anchors = useRef(new Map())
+  const newName = useRef(null)
+  freshRef.current = fresh
+  draftsRef.current = drafts
+  const members = orderedMembers(group, pages, draftPageId)
+  for (const page of pages) {
+    if (page.groupId !== group.id || lastFields.current.has(page.id)) continue
+    lastFields.current.set(page.id, personFrom(page))
+    savedRef.current.set(page.id, signature(personFrom(page)))
   }
 
-  function set(key, value) {
-    setForm((current) => ({ ...current, [key]: value }))
+  function editFresh(next) {
+    const fields = typeof next === 'function' ? next(freshRef.current) : next
+    freshRef.current = fields
+    setFresh(fields)
   }
 
-  async function submitPerson(e) {
-    e.preventDefault()
-    setBusy(true)
-    setError('')
+  function edit(page, next) {
+    const fields = typeof next === 'function' ? next(readFields(page)) : next
+    draftsRef.current = { ...draftsRef.current, [page.id]: fields }
+    lastFields.current.set(page.id, fields)
+    setDrafts(draftsRef.current)
+  }
+
+  function readFields(page) {
+    return draftsRef.current[page.id] ?? lastFields.current.get(page.id) ?? personFrom(page)
+  }
+
+  function enqueue(key, task) {
+    const previous = queues.current.get(key) ?? Promise.resolve()
+    const next = previous.then(task, task)
+    queues.current.set(key, next)
+    return next
+  }
+
+  function finishNew() {
+    createdRef.current = null
+    setDraftPageId(null)
+    const blank = emptyPerson()
+    freshRef.current = blank
+    setFresh(blank)
+  }
+
+  function clearDraft(pageId) {
+    if (!draftsRef.current[pageId]) return
+    const next = { ...draftsRef.current }
+    delete next[pageId]
+    draftsRef.current = next
+    setDrafts(next)
+  }
+
+  function saveNew(reset) {
+    return enqueue('new', async () => {
+      try {
+        for (;;) {
+          const fields = freshRef.current
+          const payload = personPayload(fields)
+          if (!payload.name) {
+            if (reset && hasDetails(fields)) setError('Enter a name to add this person.')
+            return false
+          }
+          const mark = signature(fields)
+          const target = createdRef.current
+          if (!(target && savedRef.current.get(target) === mark)) {
+            setSaving('new')
+            const result = await api('/groups/' + group.id, {
+              action: target ? 'update' : 'add',
+              ...(target && { pageId: target }),
+              person: payload,
+            })
+            const saved = result.pages[0]
+            createdRef.current = saved.id
+            setDraftPageId(saved.id)
+            lastFields.current.set(saved.id, personFrom(saved))
+            savedRef.current.set(saved.id, signature(personFrom(saved)))
+            apply(result)
+            setError('')
+          }
+          if (signature(freshRef.current) !== mark) continue
+          const row = newName.current?.closest('tr')
+          if (reset || !row?.contains(document.activeElement)) finishNew()
+          return true
+        }
+      } catch (err) {
+        setError(err.message)
+        return false
+      } finally {
+        setSaving((current) => (current === 'new' ? null : current))
+      }
+    })
+  }
+
+  function saveExisting(page) {
+    return enqueue(page.id, async () => {
+      try {
+        for (;;) {
+          const fields = readFields(page)
+          const payload = personPayload(fields)
+          if (!payload.name) {
+            setError('Enter a name.')
+            return false
+          }
+          const mark = signature(fields)
+          if (savedRef.current.get(page.id) === mark) {
+            clearDraft(page.id)
+            return true
+          }
+          setSaving(page.id)
+          const result = await api('/groups/' + group.id, { action: 'update', pageId: page.id, person: payload })
+          const saved = result.pages[0]
+          lastFields.current.set(page.id, personFrom(saved))
+          savedRef.current.set(page.id, signature(personFrom(saved)))
+          apply(result)
+          setError('')
+          if (draftsRef.current[page.id] && signature(draftsRef.current[page.id]) !== mark) continue
+          clearDraft(page.id)
+          return true
+        }
+      } catch (err) {
+        setError(err.message)
+        return false
+      } finally {
+        setSaving((current) => (current === page.id ? null : current))
+      }
+    })
+  }
+
+  function commit(page, reset) {
+    return page ? saveExisting(page) : saveNew(reset)
+  }
+
+  function onRowBlur(event, page) {
+    const next = event.relatedTarget
+    if (next && (event.currentTarget.contains(next) || next.closest('dialog, .social-pop'))) return
+    commit(page, true)
+  }
+
+  function onTableKey(event) {
+    if (event.key !== 'Enter') return
+    const target = event.target
+    if (target.closest('.social-pop') || target.tagName === 'BUTTON' || target.tagName === 'SELECT') return
+    event.preventDefault()
+    const col = target.getAttribute('data-col')
+    const nextRow = target.closest('tr')?.nextElementSibling
+    const next = col && nextRow?.querySelector(`[data-col="${col}"]`)
+    if (next) next.focus()
+    else target.blur()
+  }
+
+  function choosePhoto(page) {
+    pickMedia((asset) => {
+      const latest = page ? readFields(page) : freshRef.current
+      const next = { ...latest, photo: asset.url }
+      if (page) edit(page, next)
+      else editFresh(next)
+      commit(page, false)
+    })
+  }
+
+  function applySocials(page, socials) {
+    setSocialFor(null)
+    const latest = page ? readFields(page) : freshRef.current
+    const next = { ...latest, socials }
+    if (page) edit(page, next)
+    else editFresh(next)
+    commit(page, false)
+  }
+
+  async function toggle(page) {
+    const ok = await commit(page, false)
+    if (!ok) return
     try {
-      const result = await api('/groups/' + group.id, {
-        action: editing ? 'update' : 'add',
-        ...(editing && { pageId: editing.id }),
-        person: form,
-      })
-      apply(result)
-      setDialog(null)
-      notify(editing ? 'Person updated' : 'Page added')
+      const updated = await api('/pages/' + page.id, { action: page.live ? 'unpublish' : 'publish' })
+      apply({ pages: [updated] })
+      notify(page.live ? 'Page unpublished' : 'Your page is live')
     } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
+      notify(err.message)
     }
   }
 
@@ -63,6 +406,8 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
     setError('')
     try {
       apply(await api('/groups/' + group.id, { action: 'remove', pageId: dialog.page.id }))
+      lastFields.current.delete(dialog.page.id)
+      savedRef.current.delete(dialog.page.id)
       setDialog(null)
       notify('Page deleted')
     } catch (err) {
@@ -85,15 +430,209 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
     }
   }
 
-  async function toggle(page) {
+  async function onFile(file) {
+    if (!file) return
+    setError('')
+    const lower = file.name.toLowerCase()
+    const excel = lower.endsWith('.xlsx') || lower.endsWith('.xls')
+    const text = lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt') || file.type.startsWith('text/')
+    if (!excel && !text) {
+      setError('Upload a CSV or an Excel workbook (.xlsx).')
+      return
+    }
+    if (file.size > 1024 * 1024) {
+      setError('That file is larger than 1 MB.')
+      return
+    }
     try {
-      const updated = await api('/pages/' + page.id, { action: page.live ? 'unpublish' : 'publish' })
-      apply({ pages: [updated] })
-      notify(page.live ? 'Page unpublished' : 'Your page is live')
-    } catch (err) {
-      notify(err.message)
+      const parsed = rowsToPeople(await rowsFromFile(file))
+      setPreview({
+        ...parsed,
+        people: parsed.people.map((person) => ({ ...person, include: !person.example })),
+      })
+    } catch {
+      setError('That file could not be read. Download the template and save it as CSV or .xlsx.')
     }
   }
+
+  async function runImport() {
+    const chosen = preview.people.filter((person) => person.include)
+    if (!chosen.length) return
+    setBusy(true)
+    setError('')
+    try {
+      let count = 0
+      for (let index = 0; index < chosen.length; index += 20) {
+        const people = chosen.slice(index, index + 20).map((person) => ({
+          name: person.name,
+          role: person.role,
+          location: person.location,
+          photo: person.photo,
+          linkTitle: person.linkTitle,
+          link: person.link,
+          socials: person.socials,
+        }))
+        apply(await api('/groups/' + group.id, { action: 'import', people }))
+        count += people.length
+      }
+      setDialog(null)
+      setPreview(null)
+      notify(count === 1 ? '1 person added' : `${count} people added`)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function rowFields(page) {
+    return drafts[page.id] ?? personFrom(page)
+  }
+
+  function renderRow(page, fields, isNew) {
+    const label = fields.name || 'new person'
+    const status = saving === (page?.id || 'new') ? 'Saving…' : page ? (page.live ? 'Live' : 'Draft') : 'New'
+    return (
+      <tr key={page?.id || 'new'} className={isNew ? 'new-row' : undefined} onBlur={(event) => onRowBlur(event, page)}>
+        <td>
+          <input
+            ref={isNew ? newName : undefined}
+            id={isNew ? 'new-person-name' : undefined}
+            className="sheet-input"
+            data-col="name"
+            aria-label={`Name for ${label}`}
+            placeholder={isNew ? 'New person' : ''}
+            value={fields.name}
+            onChange={(event) => (page ? edit(page, { ...fields, name: event.target.value }) : editFresh({ ...fields, name: event.target.value }))}
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="role"
+            aria-label={`Role for ${label}`}
+            value={fields.role}
+            onChange={(event) => (page ? edit(page, { ...fields, role: event.target.value }) : editFresh({ ...fields, role: event.target.value }))}
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="location"
+            aria-label={`Location for ${label}`}
+            value={fields.location}
+            onChange={(event) =>
+              page ? edit(page, { ...fields, location: event.target.value }) : editFresh({ ...fields, location: event.target.value })
+            }
+          />
+        </td>
+        <td>
+          <div className="photo-cell">
+            {/^(https:\/\/|\/)/.test(fields.photo) && <img src={fields.photo} alt="" />}
+            <input
+              className="sheet-input"
+              data-col="photo"
+              aria-label={`Photo for ${label}`}
+              placeholder={isNew ? 'https://' : ''}
+              spellCheck={false}
+              value={fields.photo}
+              onChange={(event) => (page ? edit(page, { ...fields, photo: event.target.value }) : editFresh({ ...fields, photo: event.target.value }))}
+            />
+            <button type="button" className="icon-btn" aria-label={`Choose photo for ${label}`} onClick={() => choosePhoto(page)}>
+              <ImagePlus size={16} />
+            </button>
+            {fields.photo && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Remove photo for ${label}`}
+                onClick={() => (page ? edit(page, { ...fields, photo: '' }) : editFresh({ ...fields, photo: '' }))}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+        </td>
+        <td>
+          <button
+            type="button"
+            className="social-pills"
+            data-col="socials"
+            aria-label={`Social links for ${label}`}
+            aria-expanded={socialFor === (page?.id || 'new')}
+            ref={(node) => {
+              const key = page?.id || 'new'
+              if (node) anchors.current.set(key, node)
+              else anchors.current.delete(key)
+            }}
+            onClick={() => setSocialFor((current) => (current === (page?.id || 'new') ? null : page?.id || 'new'))}
+          >
+            {fields.socials.length ? (
+              fields.socials.map((item) => <BioIcon key={item.icon + item.url} name={item.icon} size={16} />)
+            ) : (
+              <span className="cell-placeholder">Add</span>
+            )}
+          </button>
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="linkTitle"
+            aria-label={`Link label for ${label}`}
+            placeholder={isNew ? 'Portfolio' : ''}
+            value={fields.linkTitle}
+            onChange={(event) =>
+              page ? edit(page, { ...fields, linkTitle: event.target.value }) : editFresh({ ...fields, linkTitle: event.target.value })
+            }
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="link"
+            aria-label={`Link for ${label}`}
+            placeholder={isNew ? 'https://' : ''}
+            spellCheck={false}
+            value={fields.link}
+            onChange={(event) => (page ? edit(page, { ...fields, link: event.target.value }) : editFresh({ ...fields, link: event.target.value }))}
+          />
+        </td>
+        <td>
+          {status}
+          {page?.unpublishedChanges ? ' · Unpublished edits' : ''}
+        </td>
+        <td>{page ? `/p/${page.slug}` : '—'}</td>
+        <td>
+          {page && (
+            <div className="row-actions">
+              <button className="icon-btn" title={page.live ? 'Unpublish' : 'Publish'} aria-label={(page.live ? 'Unpublish ' : 'Publish ') + label} onClick={() => toggle(page)}>
+                {page.live ? <EyeOff size={16} /> : <Eye size={16} />}
+              </button>
+              <button className="icon-btn" title="QR code" aria-label={'QR code for ' + label} onClick={() => go('/qr/' + page.id)}>
+                <QrCode size={16} />
+              </button>
+              <button className="icon-btn" title="Analytics" aria-label={'Analytics for ' + label} onClick={() => go('/analytics/' + page.id)}>
+                <ChartNoAxesColumn size={16} />
+              </button>
+              {page.live && (
+                <a className="icon-btn" title="View live page" aria-label={'View ' + label} href={publicURL(page)} target="_blank" rel="noreferrer">
+                  <Eye size={16} />
+                </a>
+              )}
+              <button className="icon-btn" title="Remove from group" aria-label={'Delete ' + label} onClick={() => { setError(''); setDialog({ remove: page }) }}>
+                <Trash2 size={16} />
+              </button>
+            </div>
+          )}
+        </td>
+      </tr>
+    )
+  }
+
+  const socialKey = socialFor
+  const socialPage = socialKey && socialKey !== 'new' ? members.find((page) => page.id === socialKey) || pages.find((page) => page.id === socialKey) : null
+  const socialInitial = socialKey === 'new' ? fresh.socials : socialPage ? rowFields(socialPage).socials : null
+  const chosenCount = preview?.people.filter((person) => person.include).length ?? 0
 
   return (
     <main className="shell gallery group-page">
@@ -108,106 +647,140 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
           <button className="btn" onClick={() => go('/group/' + group.id + '/design')}>
             <Palette size={18} /> Edit design
           </button>
-          <button className="btn primary" onClick={() => openPerson(null)}>
+          <button
+            className="btn"
+            onClick={() => {
+              setError('')
+              setPreview(null)
+              setDialog({ import: true })
+            }}
+          >
+            <FileSpreadsheet size={18} /> Import
+          </button>
+          <button className="btn primary" onClick={() => newName.current?.focus()}>
             <Plus size={18} /> Add person
           </button>
         </div>
       </div>
       <p className="sub group-note">
-        Name, role, location, photo, and the first link belong to each person. Colors, type, and the other
-        blocks are shared. A design change shows up as unpublished edits on live pages.
+        Name, role, location, photo, social links, and the first link belong to each person. Colors, type, and the
+        other blocks are shared. A design change shows up as unpublished edits on live pages.
       </p>
-      {members.length ? (
-        <div className="group-table-wrap">
-          <table className="group-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Location</th>
-                <th>Photo</th>
-                <th>Status</th>
-                <th>Address</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((page) => {
-                const fields = personFrom(page)
-                return (
-                  <tr key={page.id}>
-                    <td>{fields.name}</td>
-                    <td>{fields.role || '—'}</td>
-                    <td>{fields.location || '—'}</td>
-                    <td>{fields.photo ? 'Added' : '—'}</td>
-                    <td>
-                      {page.live ? 'Live' : 'Draft'}
-                      {page.unpublishedChanges ? ' · Unpublished edits' : ''}
-                    </td>
-                    <td>/p/{page.slug}</td>
-                    <td>
-                      <div className="row-actions">
-                        <button className="icon-btn" title="Edit details" aria-label={'Edit ' + fields.name} onClick={() => openPerson(page)}>
-                          <PenLine size={16} />
-                        </button>
-                        <button className="icon-btn" title={page.live ? 'Unpublish' : 'Publish'} aria-label={(page.live ? 'Unpublish ' : 'Publish ') + fields.name} onClick={() => toggle(page)}>
-                          {page.live ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                        <button className="icon-btn" title="QR code" aria-label={'QR code for ' + fields.name} onClick={() => go('/qr/' + page.id)}>
-                          <QrCode size={16} />
-                        </button>
-                        <button className="icon-btn" title="Analytics" aria-label={'Analytics for ' + fields.name} onClick={() => go('/analytics/' + page.id)}>
-                          <ChartNoAxesColumn size={16} />
-                        </button>
-                        {page.live && (
-                          <a className="icon-btn" title="View live page" aria-label={'View ' + fields.name} href={publicURL(page)} target="_blank" rel="noreferrer">
-                            <Eye size={16} />
-                          </a>
-                        )}
-                        <button className="icon-btn" title="Remove from group" aria-label={'Delete ' + fields.name} onClick={() => { setError(''); setDialog({ remove: page }) }}>
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="sub">Add a person to create their page. It starts as a draft.</p>
-      )}
+      <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
+      <Alert error={dialog ? '' : error} />
+      <div className="group-table-wrap">
+        <table className="group-table" onKeyDown={onTableKey}>
+          <caption className="sr-only">People in {group.name}</caption>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Location</th>
+              <th>Photo</th>
+              <th>Socials</th>
+              <th>Link label</th>
+              <th>Link</th>
+              <th>Status</th>
+              <th>Address</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((page) => renderRow(page, rowFields(page), false))}
+            {renderRow(null, fresh, true)}
+          </tbody>
+        </table>
+      </div>
       <button className="text-btn danger-text" onClick={() => { setError(''); setDialog({ drop: true }) }}>
         <Trash2 size={16} /> Remove group
       </button>
 
-      {dialog?.page !== undefined && !dialog.remove && (
-        <Modal title={editing ? 'Edit person' : 'Add person'} onClose={() => setDialog(null)} width={480}>
-          <form className="stack" onSubmit={submitPerson}>
-            <Field label="Name" data-focus required maxLength={120} value={form.name} onChange={(e) => set('name', e.target.value)} />
-            <Field label="Role" required={false} maxLength={120} value={form.role} onChange={(e) => set('role', e.target.value)} />
-            <Field label="Location" required={false} maxLength={120} value={form.location} onChange={(e) => set('location', e.target.value)} />
-            <Field label="Link label" required={false} maxLength={120} value={form.linkTitle} onChange={(e) => set('linkTitle', e.target.value)} placeholder="Portfolio" />
-            <Field label="Link" required={false} maxLength={300} value={form.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" />
-            <div className="form-row">
-              Photo
-              <button
-                type="button"
-                className="btn"
-                onClick={() => pickMedia((asset) => set('photo', asset.url))}
-              >
-                <ImagePlus size={16} /> {form.photo ? 'Change photo' : 'Choose photo'}
-              </button>
+      {socialKey && socialInitial && anchors.current.get(socialKey) && (
+        <SocialPop
+          key={socialKey}
+          anchor={anchors.current.get(socialKey)}
+          initial={socialInitial}
+          onDismiss={(socials) => applySocials(socialPage, socials)}
+        />
+      )}
+
+      {dialog?.import && (
+        <Modal title="Import people" onClose={() => { setDialog(null); setPreview(null) }} width={720}>
+          <div className="stack">
+            <p className="sub">
+              Download the template and add one person per row. It opens in Excel, Google Sheets, and Numbers. Social
+              columns take an icon name such as Instagram, Linkedin, or Mail, plus a link. Upload the CSV or Excel file
+              when it is filled in.
+            </p>
+            <button type="button" className="btn" onClick={downloadTemplate}>
+              <Download size={16} /> Download template
+            </button>
+            <div
+              className="drop-sheet"
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault()
+                onFile(event.dataTransfer.files?.[0])
+              }}
+            >
+              <strong>Drop a CSV or Excel file</strong>
+              <label className="btn">
+                Choose file
+                <input
+                  type="file"
+                  accept=".csv,.tsv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  hidden
+                  onChange={(event) => {
+                    onFile(event.target.files?.[0])
+                    event.target.value = ''
+                  }}
+                />
+              </label>
             </div>
+            {preview && (
+              <>
+                {preview.errors.length > 0 && <Alert error={preview.errors.map((item) => item.message).join(' ')} />}
+                {preview.people.length > 0 && (
+                  <div className="import-checks">
+                    {preview.people.map((person) => (
+                      <label key={person.row}>
+                        <input
+                          type="checkbox"
+                          checked={person.include}
+                          onChange={() =>
+                            setPreview((current) => ({
+                              ...current,
+                              people: current.people.map((item) =>
+                                item.row === person.row ? { ...item, include: !item.include } : item,
+                              ),
+                            }))
+                          }
+                        />
+                        <span>
+                          {person.name}
+                          {person.role ? ` · ${person.role}` : ''}
+                          {person.location ? ` · ${person.location}` : ''}
+                          {person.socials.length ? ` · ${person.socials.map((item) => item.icon).join(', ')}` : ''}
+                          {person.example ? ' · example row' : ''}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
             <Alert error={error} />
             <div className="actions">
-              <button type="button" className="btn" onClick={() => setDialog(null)}>Cancel</button>
-              <button className="btn primary" disabled={busy}>{busy ? 'Working…' : editing ? 'Save' : 'Add person'}</button>
+              <button type="button" className="btn" onClick={() => { setDialog(null); setPreview(null) }}>
+                Cancel
+              </button>
+              <button type="button" className="btn primary" disabled={busy || !chosenCount} onClick={runImport}>
+                {busy ? 'Working…' : chosenCount ? `Add ${chosenCount} ${chosenCount === 1 ? 'person' : 'people'}` : 'Add people'}
+              </button>
             </div>
-          </form>
+          </div>
         </Modal>
       )}
 
@@ -218,7 +791,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             <Alert error={error} />
             <div className="actions">
               <button type="button" className="btn" onClick={() => setDialog(null)}>Cancel</button>
-              <button type="button" className="btn danger" disabled={busy} onClick={removePerson}>{busy ? 'Working…' : 'Delete page'}</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={removePerson}>
+                {busy ? 'Working…' : 'Delete page'}
+              </button>
             </div>
           </div>
         </Modal>
@@ -231,7 +806,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             <Alert error={error} />
             <div className="actions">
               <button type="button" className="btn" onClick={() => setDialog(null)}>Cancel</button>
-              <button type="button" className="btn danger" disabled={busy} onClick={removeGroup}>{busy ? 'Working…' : 'Remove group'}</button>
+              <button type="button" className="btn danger" disabled={busy} onClick={removeGroup}>
+                {busy ? 'Working…' : 'Remove group'}
+              </button>
             </div>
           </div>
         </Modal>

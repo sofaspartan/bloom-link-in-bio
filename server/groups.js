@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { templates } from '../src/samples.js'
+import { normalizeLink, normalizePhoto, socialIcon } from '../src/sheet.js'
 import { read, write, remove } from './store.js'
 import {
   addPages,
@@ -16,21 +17,27 @@ import {
 
 const id = z.uuidv4().toLowerCase()
 const text = (max) => z.string().trim().max(max)
+const social = z.strictObject({
+  icon: z.string().trim().min(1).max(40),
+  url: text(500).optional().default(''),
+})
 const person = z.strictObject({
   name: text(120).min(1),
   role: text(120).optional().default(''),
   location: text(120).optional().default(''),
-  photo: text(300).optional().default(''),
+  photo: text(1000).optional().default(''),
   linkTitle: text(120).optional().default(''),
-  link: text(300).optional().default(''),
+  link: text(500).optional().default(''),
+  socials: z.array(social).max(8).optional().default([]),
 })
 const groupUpdate = z.strictObject({
   name: text(120).min(1).optional(),
   title: text(120).optional(),
   content: z.custom((value) => !!value && typeof value === 'object' && !Array.isArray(value)).optional(),
-  action: z.enum(['delete', 'add', 'update', 'remove']).optional(),
+  action: z.enum(['delete', 'add', 'update', 'remove', 'import']).optional(),
   pageId: id.optional(),
   person: person.optional(),
+  people: z.array(person).max(40).optional(),
 })
 
 const groupsKey = (owner) => `groups-${owner}`
@@ -45,19 +52,23 @@ function validateContent(value, depth = 0) {
 }
 
 function safePhoto(value) {
-  if (!value) return ''
-  check((value.startsWith('/') || value.startsWith('https://')) && !value.startsWith('//'), 400, 'Choose a photo from your library.')
-  return value
+  const photo = normalizePhoto(value)
+  check(photo != null, 400, 'Use an https photo link or choose one from your library.')
+  return photo
 }
 
 function safeLink(value) {
-  if (!value) return ''
-  check(
-    (value.startsWith('/') || value.startsWith('https://') || value.startsWith('mailto:')) && !value.startsWith('//'),
-    400,
-    'Enter an https or mailto link.',
-  )
-  return value
+  const url = normalizeLink(value)
+  check(url != null, 400, 'Enter an https or mailto link.')
+  return url
+}
+
+function cleanSocials(list) {
+  return list.filter((item) => item.url).map((item) => {
+    const icon = socialIcon(item.icon)
+    check(icon, 400, 'Choose a social icon from the list.')
+    return { icon, url: safeLink(item.url) }
+  })
 }
 
 function cleanPerson(input) {
@@ -68,10 +79,11 @@ function cleanPerson(input) {
     photo: safePhoto(input.photo),
     linkTitle: input.linkTitle,
     link: safeLink(input.link),
+    socials: cleanSocials(input.socials),
   }
 }
 
-// Name, role, location, photo, and the first link are the person's own.
+// Name, role, location, photo, social links, and the first link are the person's own.
 // Every other block and the page style come from the shared design.
 export function applyFields(template, fields) {
   const content = structuredClone(template)
@@ -82,8 +94,24 @@ export function applyFields(template, fields) {
     if (detail) block.description = detail
     if (fields.photo) block.image = fields.photo
   }
-  const link = (content.blocks ?? []).find((block) => block.type === 'link')
-  if (link) {
+  const blocks = content.blocks ?? []
+  content.blocks = blocks
+  const socials = fields.socials ?? []
+  let socialBlock = blocks.find((block) => block.type === 'socials')
+  if (socials.length) {
+    if (!socialBlock) {
+      socialBlock = { type: 'socials', id: 'socials-member', items: [] }
+      const profileAt = blocks.findIndex((block) => block.type === 'profile')
+      blocks.splice(Math.max(0, profileAt + 1), 0, socialBlock)
+    }
+    socialBlock.items = socials.map(({ icon, url }) => ({ icon, url }))
+  } else if (socialBlock) socialBlock.items = []
+  let link = blocks.find((block) => block.type === 'link')
+  if (fields.linkTitle || fields.link) {
+    if (!link) {
+      link = { type: 'link', id: 'link-member', title: '', url: '', icon: 'Globe' }
+      blocks.push(link)
+    }
     if (fields.linkTitle) link.title = fields.linkTitle
     if (fields.link) link.url = fields.link
   }
@@ -109,7 +137,31 @@ async function readGroup(groupId) {
 }
 
 function presentGroup(group) {
-  return { id: group.id, name: group.name, content: group.content, updated: group.updated }
+  return {
+    id: group.id,
+    name: group.name,
+    content: group.content,
+    updated: group.updated,
+    members: group.members ?? [],
+  }
+}
+
+async function draftMember(group, fields, taken) {
+  let slug = await demoSlug(slugify(fields.name))
+  while (taken.has(slug)) slug = `${slug.slice(0, 74)}-${randomUUID().slice(0, 5)}`
+  taken.add(slug)
+  return {
+    id: randomUUID(),
+    title: fields.name,
+    slug,
+    content: applyFields(group.content, fields),
+    live: false,
+    views: 0,
+    clicks: 0,
+    updated: Date.now(),
+    groupId: group.id,
+    fields,
+  }
 }
 
 function storedGroup(group) {
@@ -229,22 +281,31 @@ export async function editGroup(record, groupId, body) {
     return { removedGroup: groupId, pages }
   }
 
+  if (input.action === 'import') {
+    check(input.people?.length, 400, 'Add at least one person.')
+    const taken = new Set()
+    const drafts = []
+    for (const raw of input.people) drafts.push(await draftMember(group, cleanPerson(raw), taken))
+    await addPages(owner, drafts)
+    try {
+      const saved = await changeGroup(group.id, (current) => ({
+        ...current,
+        members: [...(current.members ?? []), ...drafts.map((page) => page.id)],
+      }))
+      const pages = []
+      for (const page of drafts) pages.push(await shown(owner, await readPage(page.id)))
+      return { group: presentGroup(saved), pages }
+    } catch (error) {
+      for (const page of drafts) await destroyPage(owner, page).catch(() => {})
+      throw error
+    }
+  }
+
   if (input.action === 'add' || input.action === 'update') {
     check(input.person, 400, 'Enter a name.')
     const fields = cleanPerson(input.person)
     if (input.action === 'add') {
-      const page = {
-        id: randomUUID(),
-        title: fields.name,
-        slug: await demoSlug(slugify(fields.name)),
-        content: applyFields(group.content, fields),
-        live: false,
-        views: 0,
-        clicks: 0,
-        updated: Date.now(),
-        groupId: group.id,
-        fields,
-      }
+      const page = await draftMember(group, fields, new Set())
       await addPages(owner, [page])
       try {
         await changeGroup(group.id, (current) => ({
