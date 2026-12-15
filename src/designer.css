@@ -644,11 +644,12 @@
   padding: 8px;
   box-sizing: content-box;
   background-clip: content-box;
-  border-radius: 8px;
+  border-radius: 999px;
   background-color: #d5d4dc;
 }
 .ds-theme-nav > button[aria-current='page'] {
-  width: 18px;
+  width: 22px;
+  border-radius: 999px;
   background-color: var(--purple);
 }
 .ds-crop {
