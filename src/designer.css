@@ -632,6 +632,53 @@
     0 0 0 2px white,
     0 0 0 4px var(--purple);
 }
+.ds-theme-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.ds-theme-nav > button:not(.ds-tool) {
+  width: 8px;
+  height: 8px;
+  padding: 8px;
+  box-sizing: content-box;
+  background-clip: content-box;
+  border-radius: 8px;
+  background-color: #d5d4dc;
+}
+.ds-theme-nav > button[aria-current='page'] {
+  width: 18px;
+  background-color: var(--purple);
+}
+.ds-crop {
+  display: grid;
+  gap: 14px;
+}
+.ds-crop-stage {
+  display: grid;
+  place-items: center;
+  min-height: 230px;
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.ds-crop .photo-frame {
+  cursor: grab;
+  touch-action: none;
+}
+.ds-crop .photo-avatar {
+  width: min(190px, 52vw);
+  margin: 0;
+}
+.ds-crop .photo-cover {
+  width: min(100%, 460px);
+}
+.ds-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
 .ds-field,
 .ds-color,
 .ds-range {

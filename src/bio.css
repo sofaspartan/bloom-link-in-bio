@@ -60,13 +60,41 @@
 .bio h1 + p {
   margin-top: 0.25em;
 }
-.bio-profile img {
-  width: 5.35em;
-  height: 5.35em;
+.photo-frame {
+  position: relative;
+  overflow: hidden;
+}
+.photo-frame img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
+  user-select: none;
+  pointer-events: none;
+}
+.photo-avatar {
+  width: 5.35em;
+  aspect-ratio: 1;
   display: inline-block;
   vertical-align: top;
   margin-bottom: 0.76em;
+}
+.photo-cover {
+  aspect-ratio: 11 / 4;
+}
+.bio .bio-body[data-cover='true'] {
+  padding-top: 0;
+}
+.bio-profile .photo-cover {
+  width: min(100cqw, 640px);
+  margin-inline: calc(50% - min(50cqw, 320px));
+  margin-bottom: 1.2em;
+}
+.bio-profile .photo-cover + .photo-avatar {
+  margin-top: -2.7em;
+  box-shadow: 0 0 0 0.22em var(--bio-bg);
 }
 .bio-profile p {
   font:
@@ -113,7 +141,22 @@
 }
 .bio-gallery {
   display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 0.55em;
+}
+.bio-gallery[data-layout='masonry'] {
+  display: block;
+  column-count: var(--columns);
+  column-gap: 0.55em;
+}
+.bio-gallery[data-layout='masonry'] > * {
+  display: block;
+  break-inside: avoid;
+  margin-bottom: 0.55em;
+}
+.bio-gallery > * {
+  display: block;
+  min-width: 0;
 }
 .bio-image,
 .bio-gallery img,
@@ -121,9 +164,17 @@
   display: block;
   width: 100%;
   object-fit: cover;
+}
+.bio-image,
+.bio-post img {
   border-radius: min(var(--bio-radius), 0.85em);
 }
-.bio-gallery img,
+.bio-gallery img {
+  border-radius: var(--gallery-radius, min(var(--bio-radius), 0.85em));
+}
+.bio-gallery[data-layout='grid'] img {
+  aspect-ratio: var(--ratio);
+}
 .bio-post img {
   aspect-ratio: 1;
 }

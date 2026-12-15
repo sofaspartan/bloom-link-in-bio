@@ -434,10 +434,10 @@ h2 {
   gap: 0.82em;
   padding-inline: 10%;
 }
-.miniature .bio[data-align='left'] .bio-body {
+.miniature .bio[data-align='left'] .bio-body[data-cover='false'] {
   padding-top: max(44px, 11%);
 }
-.miniature .bio-profile img {
+.miniature .bio-profile .photo-avatar {
   width: 5em;
   height: 5em;
   margin-bottom: 0.68em;
