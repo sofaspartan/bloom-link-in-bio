@@ -2,7 +2,19 @@ import { randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { hash, local, remove } from './store.js'
-import { check, demoSlug, lookup, newWorkspace, rateLimit, save, workspace } from './workspace.js'
+import {
+  addPages,
+  assemble,
+  check,
+  commitAccount,
+  deleteAccount,
+  demoSlug,
+  destroyPage,
+  lookup,
+  newWorkspace,
+  rateLimit,
+  workspace,
+} from './workspace.js'
 
 const derive = promisify(scrypt)
 const name = z.string().trim().min(1).max(80)
@@ -67,7 +79,7 @@ async function signIn(record, data, response = {}, keepSessions = false) {
   const now = Date.now()
   data.sessions = keepSessions ? data.sessions.filter((s) => s.expires > now).slice(-9) : []
   data.sessions.push({ token: hash(value), expires: now + lifetime * 1000 })
-  await save(record, data)
+  await commitAccount(record, data)
   return Response.json(response, { headers: { 'Set-Cookie': cookie(value) } })
 }
 
@@ -93,36 +105,31 @@ async function buildDemoPages() {
 
 async function createGuest(retries = 2) {
   const data = newWorkspace({ guest: true, name: 'Alex Morgan', email: '' })
-  data.pages = await buildDemoPages()
+  const created = await commitAccount(null, data)
   try {
-    return await signIn(null, data)
+    await addPages(data.id, await buildDemoPages())
+    return await signIn(created, created.data)
   } catch (error) {
+    await deleteAccount(created).catch(() => {})
     if (error.status === 409 && retries > 0) return createGuest(retries - 1)
     throw error
   }
 }
 
-async function restoreGuest(record, retries = 1) {
+async function restoreGuest(record) {
   const previous = record.data
+  const existing = await assemble(previous)
+  for (const page of existing.pages) await destroyPage(previous.id, page)
   const cleared = structuredClone(previous)
-  cleared.pages = []
   cleared.media = []
-  await save(record, cleared)
-  const fresh = await workspace(cleared.id)
-  check(fresh, 409, 'Workspace changed. Refresh and try again.')
-  const next = structuredClone(fresh.data)
-  next.pages = await buildDemoPages()
-  next.media = []
+  await commitAccount(record, cleared)
   try {
-    await save(fresh, next)
+    await addPages(previous.id, await buildDemoPages())
   } catch (error) {
-    if (error.status === 409 && retries > 0) return restoreGuest(fresh, retries - 1)
-    throw error
+    if (error.status !== 409) throw error
+    await addPages(previous.id, await buildDemoPages())
   }
-  await Promise.all([
-    ...previous.media.map((asset) => remove(`file-${asset.id}`)),
-    ...previous.pages.map((page) => remove(`stats-${page.id}`)),
-  ])
+  await Promise.all(previous.media.map((asset) => remove(`file-${asset.id}`)))
   return Response.json({})
 }
 
@@ -132,7 +139,7 @@ export async function account(route, body, record, ip) {
     if (record) {
       const next = structuredClone(record.data)
       next.sessions = next.sessions.filter((s) => s.token !== record.token)
-      await save(record, next)
+      await commitAccount(record, next)
     }
     return Response.json({}, { headers: { 'Set-Cookie': cookie('') } })
   }
@@ -168,16 +175,12 @@ export async function account(route, body, record, ip) {
   const data = structuredClone(record.data)
   check(await matches(input.current, data.secret), 401, 'Current password is incorrect.')
   if (route === 'delete-account') {
-    await save(record, null)
-    await Promise.all([
-      ...data.media.map((asset) => remove(`file-${asset.id}`)),
-      ...data.pages.map((page) => remove(`stats-${page.id}`)),
-    ])
+    await deleteAccount(record)
     return Response.json({}, { headers: { 'Set-Cookie': cookie('') } })
   }
   if (route === 'codes') {
     const response = reissue(data)
-    await save(record, data)
+    await commitAccount(record, data)
     return Response.json(response)
   }
   data.user = { name: input.name, email: input.email }

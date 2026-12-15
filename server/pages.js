@@ -1,8 +1,22 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
-import { read, remove, totals, write } from './store.js'
-import { ApiError, check, lookup, rateLimit, save } from './workspace.js'
+import { read, totals, write } from './store.js'
+import {
+  addPages,
+  ApiError,
+  check,
+  destroyPage,
+  findCode,
+  pageCodes,
+  presentPage,
+  rateLimit,
+  readPage,
+  renamePageSlug,
+  replacePageCodes,
+  resolve,
+  savePage,
+} from './workspace.js'
 
 const id = z.uuidv4().toLowerCase()
 const create = z.strictObject({
@@ -53,45 +67,33 @@ function validateContent(value, depth = 0) {
   }
 }
 
-export function ownedPage(data, pageId) {
-  const page = data.pages.find((p) => p.id === pageId)
-  check(page, 404, 'Page not found.')
-  return page
-}
-
 export async function editPage(record, pageId, body) {
-  const { action, ...fields } = (pageId ? update : create).parse(body)
+  const { action, codes: codeList, ...fields } = (pageId ? update : create).parse(body)
   if (fields.content) {
     validateContent(fields.content)
-    check(
-      Buffer.byteLength(JSON.stringify(fields.content)) <= 200 * 1024,
-      413,
-      'Page content exceeds 200 KB.',
-    )
     check(Array.isArray(fields.content.blocks), 400, 'Page needs a list of blocks.')
   }
-  const next = structuredClone(record.data)
-  let page
-  if (pageId) {
-    page = ownedPage(next, pageId)
-  } else {
-    check(next.pages.length < 50, 409, 'You can have up to 50 pages.')
-    page = { id: randomUUID(), live: false, codes: [], views: 0, clicks: 0 }
-    next.pages.unshift(page)
+  const owner = record.data.id
+  if (!pageId) {
+    const page = { id: randomUUID(), live: false, views: 0, clicks: 0, ...fields, updated: Date.now() }
+    await addPages(owner, [page])
+    return withTotals({ ...page, codes: [] })
   }
+  let page = await readPage(pageId)
+  check(page?.owner === owner, 404, 'Page not found.')
   if (action === 'delete') {
-    const deleted = await withTotals(page)
-    next.pages = next.pages.filter((p) => p !== page)
-    for (const p of next.pages) p.codes = p.codes.filter((code) => code.target !== pageId)
-    await save(record, next)
-    await remove(`stats-${pageId}`)
+    const deleted = await withTotals(await presentPage(owner, page))
+    await destroyPage(owner, page)
     return deleted
   }
+  if (fields.slug && fields.slug !== page.slug) page = await renamePageSlug(page, fields.slug)
   if (page.live) page.publishedTitle ??= page.title
   Object.assign(page, fields, { updated: Date.now() })
+  let codes = codeList
   if (action === 'publish') {
-    if (!page.live && !page.codes.length && !page.qrInitialized) {
-      page.codes.push({ id: randomUUID(), name: 'Main QR code', target: page.id, active: true })
+    const existing = codes ?? (await pageCodes(owner, page.id))
+    if (!page.live && !existing.length && !page.qrInitialized) {
+      codes = [...existing, { id: randomUUID(), name: 'Main QR code', target: page.id, active: true }]
     }
     page.qrInitialized = true
     page.live = true
@@ -103,21 +105,20 @@ export async function editPage(record, pageId, body) {
     delete page.published
     delete page.publishedTitle
   }
-  await save(record, next)
-  return withTotals(page)
-}
-
-function activeCode(data, codeId) {
-  return data?.pages.flatMap((page) => page.codes).find((c) => c.id === codeId && c.active)
+  if (codes) await replacePageCodes(owner, page.id, codes)
+  page = await savePage(page)
+  return withTotals(await presentPage(owner, page))
 }
 
 export async function publicPage(kind, value) {
-  const data = (await lookup(kind, value))?.data
-  const target = kind === 'qr' ? activeCode(data, value)?.target : value
-  const page = data?.pages.find((p) => (kind === 'slug' ? p.slug === value : p.id === target))
+  const resolved = await resolve(kind, value)
+  const page = resolved?.page
+  if (kind === 'qr') {
+    check(resolved?.code?.active && page?.live && page.published, 404, 'Page not found.')
+    return { slug: page.slug }
+  }
   check(page?.live && page.published, 404, 'Page not found.')
-  if (kind === 'qr') return { slug: page.slug }
-  const content = page.published
+  const content = structuredClone(page.published)
   if (Array.isArray(content.blocks)) content.blocks = content.blocks.filter((block) => block && !block.hidden)
   return { title: page.publishedTitle ?? page.title, id: page.id, content }
 }
@@ -138,13 +139,12 @@ export async function logEvent(pageId, body, ip) {
   const input = event.parse(body)
   check(Buffer.byteLength(JSON.stringify(input)) < 8192, 413, 'Session event is too large.')
   await rateLimit(`events:${ip}`, 300, 60000)
-  const data = (await lookup('page', pageId))?.data
-  check(
-    data?.pages.some((p) => p.id === pageId && p.live),
-    404,
-    'Page not found.',
-  )
-  if (input.qr && activeCode(data, input.qr)?.target !== pageId) delete input.qr
+  const resolved = await resolve('page', pageId)
+  check(resolved?.page.live, 404, 'Page not found.')
+  if (input.qr) {
+    const code = await findCode(resolved.owner, input.qr)
+    if (!code?.active || code.target !== pageId) delete input.qr
+  }
   const key = `stats-${pageId}`
   for (let retry = 0; retry < 5; retry++) {
     const old = await read(key)
@@ -161,8 +161,9 @@ export async function logEvent(pageId, body, ip) {
   throw new ApiError(409, 'Concurrent visits. Please retry.')
 }
 
-export async function getStats(data, pageId) {
-  ownedPage(data, pageId)
+export async function getStats(account, pageId) {
+  const page = await readPage(pageId)
+  check(page?.owner === account.id, 404, 'Page not found.')
   const result = await read(`stats-${pageId}`)
   return { sessions: result?.data.sessions ?? [] }
 }

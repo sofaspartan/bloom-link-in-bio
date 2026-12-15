@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { setEnvironmentContext } from '@netlify/blobs'
 import { BlobsServer } from '@netlify/blobs/server'
 import api from '../netlify/functions/api.js'
+import { hash, read, write } from './store.js'
 import { demoPages } from '../src/samples.js'
 
 const cwd = process.cwd()
@@ -182,7 +183,13 @@ test('ownership, publication snapshot, QR redirects, session replacements and de
     visitor = client()
   await Promise.all([owner.json('demo', {}), other.json('demo', {})])
   await visitor.json('pages', page, 401)
-  await owner.json('pages', { ...page, content: { x: 'x'.repeat(204800) } }, 413)
+  await owner.json('pages', { ...page, content: { x: 'x'.repeat(300000) } }, 413)
+  const large = await owner.json('pages', {
+    ...page,
+    slug: 'large-page',
+    content: { blocks: [{ value: 'x'.repeat(200000) }], style: {} },
+  })
+  assert.equal(large.content.blocks[0].value.length, 200000)
   const nested = Array.from({ length: 110 }).reduce((content) => ({ content }), {})
   await owner.json('pages', { ...page, content: nested }, 400)
   const draft = await owner.json('pages', page)
@@ -315,6 +322,50 @@ test('recovery attempts are rate limited', async () => {
   const body = { email: 'unknown@example.org', code: 'invalid', password: account.password }
   for (let i = 0; i < 10; i++) await a.json('recover', body, 401)
   await a.json('recover', body, 429)
+})
+
+test('a legacy workspace document splits on the next read', async () => {
+  const id = randomUUID()
+  const pageId = randomUUID()
+  const codeId = randomUUID()
+  const token = `${id}.${'ab'.repeat(32)}`
+  await write(`workspace-${id}`, {
+    id,
+    user: { name: 'Legacy', email: 'legacy@example.org' },
+    sessions: [{ token: hash(token), expires: Date.now() + 60_000 }],
+    media: [],
+    pages: [
+      {
+        id: pageId,
+        title: 'Legacy page',
+        slug: 'legacy-page',
+        live: true,
+        content: { blocks: [{ value: 'kept' }] },
+        published: { blocks: [{ value: 'kept' }] },
+        publishedTitle: 'Legacy page',
+        codes: [{ id: codeId, name: 'Main QR code', target: pageId, active: true }],
+        views: 0,
+        clicks: 0,
+        updated: Date.now(),
+      },
+    ],
+  })
+  await write(`slug-${hash('legacy-page')}`, { owner: id, resource: pageId })
+  await write(`page-${hash(pageId)}`, { owner: id, resource: pageId })
+  await write(`qr-${hash(codeId)}`, { owner: id, resource: pageId })
+  const visitor = client()
+  assert.equal((await visitor.json('public/legacy-page')).title, 'Legacy page')
+  assert.equal((await visitor.json(`qr/${codeId}`)).slug, 'legacy-page')
+  const owner = client(`bloom=${token}`)
+  const me = await owner.json('me')
+  assert.equal(me.user.email, 'legacy@example.org')
+  assert.equal(me.pages[0].id, pageId)
+  assert.equal(me.pages[0].codes[0].id, codeId)
+  assert.equal(await read(`workspace-${id}`), null)
+  assert.equal((await read(`page-${pageId}`)).data.title, 'Legacy page')
+  const renamed = await owner.json(`pages/${pageId}`, { title: 'Still here' })
+  assert.equal(renamed.title, 'Still here')
+  assert.equal((await visitor.json('public/legacy-page')).title, 'Legacy page')
 })
 
 test('Netlify Blobs adapter supports production cookies, metadata counters and binary files', async (t) => {

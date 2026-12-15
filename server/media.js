@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { loadFile, remove, saveFile } from './store.js'
-import { ApiError, check, lookup, save } from './workspace.js'
+import { ApiError, check, commitAccount, lookup } from './workspace.js'
 
 export const maxFile = 4 * 1024 ** 2
 
@@ -64,7 +64,7 @@ export async function upload(record, bytes, contentType) {
   next.media.unshift(asset)
   await saveFile(id, payload)
   try {
-    await save(record, next)
+    await commitAccount(record, next)
   } catch (error) {
     if (error instanceof ApiError) await remove(`file-${id}`)
     throw error
@@ -78,7 +78,7 @@ export async function deleteAsset(record, id, body) {
   const index = next.media.findIndex((asset) => asset.id === id)
   check(index !== -1, 404, 'File not found.')
   next.media.splice(index, 1)
-  await save(record, next)
+  await commitAccount(record, next)
   await remove(`file-${id}`)
   return {}
 }
