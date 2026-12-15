@@ -33,13 +33,15 @@ async function dispatch(request, ip) {
   const match = /^\/api\/([a-z-]+)(?:\/([a-z0-9-]{1,80}))?$/.exec(url.pathname)
   check(match, 404, 'Not found.')
   const [, route, id] = match
+  const guestDisabled = process.env.BLOOM_REQUIRE_ACCOUNT === '1'
   if (request.method === 'GET') {
     if (route === 'assets' && id) return assetResponse(id)
     if (route === 'public' && id) return Response.json(await publicPage('slug', id))
     if (route === 'qr' && id) return Response.json(await publicPage('qr', id))
     const record = await authenticate(request)
     if (route === 'me' && !id) {
-      if (!record) return Response.json({ user: null, pages: [], media: [] })
+      if (!record)
+        return Response.json({ user: null, pages: [], media: [], ...(guestDisabled && { guestDisabled }) })
       const { user, pages, media } = record.data
       return Response.json({ user, pages: await Promise.all(pages.map(withTotals)), media })
     }
@@ -61,6 +63,7 @@ async function dispatch(request, ip) {
   )
 
   if (route === 'events' && id) return Response.json(await logEvent(id, await jsonBody(request), ip))
+  if (guestDisabled && route === 'demo') throw new ApiError(403, 'Please sign up or log in.')
   const record = await authenticate(request)
   if (accountRoutes.includes(route) && !id) return account(route, await jsonBody(request), record, ip)
   check(record, 401, 'Please sign in.')

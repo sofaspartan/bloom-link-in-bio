@@ -1,21 +1,74 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin,
-  useDraggable, useDroppable, useSensor, useSensors,
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
 } from '@dnd-kit/core'
 import {
-  AlignCenter, AlignLeft, ArrowDown, ArrowLeft, ArrowUp, Briefcase, ChartNoAxesCombined,
-  Check, ChevronLeft, ChevronRight, CircleAlert, ClipboardPaste, CloudCheck, CloudUpload,
-  Copy, CopyPlus, ExternalLink, Eye, EyeOff, FileText, GripVertical, Image, ImagePlus,
-  Images, Layers3, Link2, LoaderCircle, Minus, Monitor, MoveVertical, NotebookText, Palette,
-  PencilLine, Plus, QrCode, Redo2, Rocket, Rss, Search, Shapes, Share2, Smartphone, Trash2,
-  Type, Undo2, UserRound, Video, X,
+  AlignCenter,
+  AlignLeft,
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  Briefcase,
+  ChartNoAxesCombined,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  ClipboardPaste,
+  CloudCheck,
+  CloudUpload,
+  Copy,
+  CopyPlus,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  GripVertical,
+  Image,
+  ImagePlus,
+  Images,
+  Layers3,
+  Link2,
+  LoaderCircle,
+  Minus,
+  Monitor,
+  MoveVertical,
+  NotebookText,
+  Palette,
+  PencilLine,
+  Plus,
+  QrCode,
+  Redo2,
+  Rocket,
+  Rss,
+  Search,
+  Shapes,
+  Share2,
+  Smartphone,
+  Trash2,
+  Type,
+  Undo2,
+  UserRound,
+  Video,
+  X,
 } from 'lucide-react'
 import { Bio, BioIcon } from './Bio'
 import './designer.css'
 
 const library = {
-  profile: ['Profile', UserRound, { title: 'Your name', description: 'A little about you', image: '', shape: 'circle' }],
+  profile: [
+    'Profile',
+    UserRound,
+    { title: 'Your name', description: 'A little about you', image: '', shape: 'circle' },
+  ],
   link: ['Link', Link2, { title: 'New link', url: '', icon: '' }],
   socials: ['Socials', Share2, { items: [{ icon: 'Instagram', url: '' }] }],
   text: ['Text', Type, { title: 'Heading', description: 'Write something here.' }],
@@ -37,7 +90,12 @@ const sections = {
 }
 const tabs = { blocks: ['Blocks', Shapes], layers: ['Layers', Layers3], design: ['Design', Palette] }
 const fonts = ['Inter', 'DM Sans', 'Georgia', 'Space Grotesk', 'Courier New']
-const fontFamily = font => ['Inter', 'DM Sans', 'Space Grotesk'].includes(font) ? `${font} Variable` : font
+const fontFamily = (font) =>
+  ['Inter', 'DM Sans', 'Space Grotesk'].includes(font)
+    ? `${font} Variable`
+    : font === 'Georgia'
+      ? 'Georgia, "Lora Variable", serif'
+      : '"Courier New", monospace'
 const themes = [
   ['Lilac', '#eee9ff', '#261c45', '#7046ed', '#ffffff', 'DM Sans', 16],
   ['Minimal', '#ffffff', '#191923', '#191923', '#ffffff', 'Inter', 8],
@@ -63,7 +121,9 @@ function useDraft(page, save, notify) {
   const [slug, setSlug] = useState(page.slug)
   const [error, setError] = useState('')
   const writer = useRef(save)
-  useEffect(() => { writer.current = save }, [save])
+  useEffect(() => {
+    writer.current = save
+  }, [save])
 
   function enqueue(extra) {
     const task = queue.current.then(async () => {
@@ -75,7 +135,11 @@ function useDraft(page, save, notify) {
       }
       setStatus('saving')
       try {
-        const result = await writer.current({ ...snapshot, title: snapshot.title.trim() || 'Untitled', ...extra })
+        const result = await writer.current({
+          ...snapshot,
+          title: snapshot.title.trim() || 'Untitled',
+          ...extra,
+        })
         saved.current = snapshot
         setLive(result.live)
         setSlug(result.slug)
@@ -140,130 +204,231 @@ function useDraft(page, save, notify) {
     }
   }, [])
 
-  return { doc, edit, step, flush, busy, status, live, slug, error,
-    canUndo: !!past.current.length, canRedo: !!future.current.length }
+  return {
+    doc,
+    edit,
+    step,
+    flush,
+    busy,
+    status,
+    live,
+    slug,
+    error,
+    canUndo: !!past.current.length,
+    canRedo: !!future.current.length,
+  }
 }
 
 function Tool({ icon: Icon, label, ...props }) {
-  return <button type="button" className="ds-tool" title={label} aria-label={label} {...props}><Icon size={17} /></button>
+  return (
+    <button type="button" className="ds-tool" title={label} aria-label={label} {...props}>
+      <Icon size={17} />
+    </button>
+  )
 }
 
 function Field({ label, value, change, area, ...props }) {
   const Input = area ? 'textarea' : 'input'
-  return <label className="ds-field">
-    {label}
-    <Input className="field" value={value ?? ''} onChange={e => change(e.target.value)} {...props} />
-  </label>
+  return (
+    <label className="ds-field">
+      {label}
+      <Input className="field" value={value ?? ''} onChange={(e) => change(e.target.value)} {...props} />
+    </label>
+  )
 }
 
 function Range({ label, value, min = 0, max, change, suffix = 'px' }) {
-  return <label className="ds-range">
-    <span>{label}</span><output>{value}{suffix}</output>
-    <input type="range" min={min} max={max} value={value} onChange={e => change(+e.target.value)} />
-  </label>
+  return (
+    <label className="ds-range">
+      <span>{label}</span>
+      <output>
+        {value}
+        {suffix}
+      </output>
+      <input type="range" min={min} max={max} value={value} onChange={(e) => change(+e.target.value)} />
+    </label>
+  )
 }
 
 function Choices({ label, value, options, change }) {
-  return <div className="ds-field">
-    {label}
-    <div className="ds-choices" role="group" aria-label={label}>
-      {options.map(([val, name, Icon]) => <button key={val} aria-pressed={val === value}
-        onClick={() => change(val)}>{Icon && <Icon size={16} />}{name}</button>)}
+  return (
+    <div className="ds-field">
+      {label}
+      <div className="ds-choices" role="group" aria-label={label}>
+        {options.map(([val, name, Icon]) => (
+          <button key={val} aria-pressed={val === value} onClick={() => change(val)}>
+            {Icon && <Icon size={16} />}
+            {name}
+          </button>
+        ))}
+      </div>
     </div>
-  </div>
+  )
 }
 
 function MediaField({ label, value, change, pickMedia, file = false }) {
-  return <div className="ds-field">
-    {label}
-    <div className="ds-media">
-      <button onClick={() => pickMedia(asset => change(asset.url), file ? 'file' : 'image')}>
-        {value && !file ? <img src={value} alt="" /> : file ? <FileText size={20} /> : <ImagePlus size={20} />}
-        {value ? 'Replace' : 'Choose'} {file ? 'file' : 'image'}
-      </button>
-      {value && <Tool label={`Remove ${label.toLowerCase()}`} icon={X} onClick={() => change('')} />}
+  return (
+    <div className="ds-field">
+      {label}
+      <div className="ds-media">
+        <button onClick={() => pickMedia((asset) => change(asset.url), file ? 'file' : 'image')}>
+          {value && !file ? (
+            <img src={value} alt="" />
+          ) : file ? (
+            <FileText size={20} />
+          ) : (
+            <ImagePlus size={20} />
+          )}
+          {value ? 'Replace' : 'Choose'} {file ? 'file' : 'image'}
+        </button>
+        {value && <Tool label={`Remove ${label.toLowerCase()}`} icon={X} onClick={() => change('')} />}
+      </div>
     </div>
-  </div>
+  )
 }
 
 function Color({ label, value, change }) {
   const [hex, setHex] = useState(value)
   useEffect(() => setHex(value), [value])
-  return <div className="ds-color">
-    <span>{label}</span>
-    <div>
-      <input type="color" aria-label={label} value={value} onChange={e => change(e.target.value)} />
-      <input type="text" aria-label={`${label} hex code`} maxLength={7} value={hex}
-        onBlur={() => setHex(value)} onChange={e => {
-          setHex(e.target.value)
-          if (/^#?[\da-f]{6}$/i.test(e.target.value)) change('#' + e.target.value.replace('#', ''))
-        }} />
+  return (
+    <div className="ds-color">
+      <span>{label}</span>
+      <div>
+        <input type="color" aria-label={label} value={value} onChange={(e) => change(e.target.value)} />
+        <input
+          type="text"
+          aria-label={`${label} hex code`}
+          maxLength={7}
+          value={hex}
+          onBlur={() => setHex(value)}
+          onChange={(e) => {
+            setHex(e.target.value)
+            if (/^#?[\da-f]{6}$/i.test(e.target.value)) change('#' + e.target.value.replace('#', ''))
+          }}
+        />
+      </div>
     </div>
-  </div>
+  )
 }
 
 function DesignPanel({ style, update, pickMedia }) {
-  const field = key => ({ value: style[key], change: value => update({ [key]: value }, key) })
-  return <div className="ds-panel-body">
-    <section className="ds-section">
-      <h3>Page themes</h3>
-      <div className="ds-themes">
-        {themes.map(([name, bg, text, button, buttonText, font, radius]) => {
-          const theme = { bg, text, button, buttonText, font, radius, image: '' }
-          const active = Object.entries(theme).every(([key, val]) => (style[key] ?? '') === val)
-          return <button key={name} aria-pressed={active} onClick={() => update(theme)}>
-            <span style={{ backgroundColor: bg, color: text, fontFamily: fontFamily(font) }}>Aa
-              <i style={{ backgroundColor: button, borderRadius: radius }} />
-            </span>
-            {name}
-          </button>
-        })}
-      </div>
-    </section>
-    <section className="ds-section">
-      <h3>Background</h3>
-      <Color label="Page color" {...field('bg')} />
-      <MediaField label="Background image" pickMedia={pickMedia} {...field('image')} />
-      {style.image && <Range label="Dark overlay" suffix="%" max={100} {...field('shade')} />}
-    </section>
-    <section className="ds-section">
-      <h3>Typography</h3>
-      <label className="ds-field">Font
-        <select className="field" value={style.font} style={{ fontFamily: fontFamily(style.font) }} onChange={e => update({ font: e.target.value })}>
-          {fonts.map(font => <option key={font} style={{ fontFamily: fontFamily(font) }}>{font}</option>)}
-        </select>
-      </label>
-      <Range label="Font size" min={14} max={20} {...field('size')} />
-      <Color label="Text color" {...field('text')} />
-    </section>
-    <section className="ds-section">
-      <h3>Link buttons</h3>
-      <Color label="Button color" {...field('button')} />
-      <Color label="Label color" {...field('buttonText')} />
-      <Range label="Corner radius" max={40} {...field('radius')} />
-    </section>
-    <section className="ds-section">
-      <h3>Layout</h3>
-      <Choices label="Alignment" options={[['left', 'Left', AlignLeft], ['center', 'Center', AlignCenter]]} {...field('align')} />
-      <Range label="Space between blocks" max={48} {...field('gap')} />
-      <Range label="Top padding" max={160} {...field('top')} />
-    </section>
-  </div>
+  const field = (key) => ({ value: style[key], change: (value) => update({ [key]: value }, key) })
+  return (
+    <div className="ds-panel-body">
+      <section className="ds-section">
+        <h3>Page themes</h3>
+        <div className="ds-themes">
+          {themes.map(([name, bg, text, button, buttonText, font, radius]) => {
+            const theme = { bg, text, button, buttonText, font, radius, image: '' }
+            const active = Object.entries(theme).every(([key, val]) => (style[key] ?? '') === val)
+            return (
+              <button key={name} aria-pressed={active} onClick={() => update(theme)}>
+                <span style={{ backgroundColor: bg, color: text, fontFamily: fontFamily(font) }}>
+                  Aa
+                  <i style={{ backgroundColor: button, borderRadius: radius }} />
+                </span>
+                {name}
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <section className="ds-section">
+        <h3>Background</h3>
+        <Color label="Page color" {...field('bg')} />
+        <MediaField label="Background image" pickMedia={pickMedia} {...field('image')} />
+        {style.image && <Range label="Dark overlay" suffix="%" max={100} {...field('shade')} />}
+      </section>
+      <section className="ds-section">
+        <h3>Typography</h3>
+        <label className="ds-field">
+          Font
+          <select
+            className="field"
+            value={style.font}
+            style={{ fontFamily: fontFamily(style.font) }}
+            onChange={(e) => update({ font: e.target.value })}
+          >
+            {fonts.map((font) => (
+              <option key={font} style={{ fontFamily: fontFamily(font) }}>
+                {font}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Range label="Font size" min={14} max={20} {...field('size')} />
+        <Color label="Text color" {...field('text')} />
+      </section>
+      <section className="ds-section">
+        <h3>Link buttons</h3>
+        <Color label="Button color" {...field('button')} />
+        <Color label="Label color" {...field('buttonText')} />
+        <Range label="Corner radius" max={40} {...field('radius')} />
+      </section>
+      <section className="ds-section">
+        <h3>Layout</h3>
+        <Choices
+          label="Alignment"
+          options={[
+            ['left', 'Left', AlignLeft],
+            ['center', 'Center', AlignCenter],
+          ]}
+          {...field('align')}
+        />
+        <Range label="Space between blocks" max={48} {...field('gap')} />
+        <Range label="Top padding" max={160} {...field('top')} />
+      </section>
+    </div>
+  )
 }
 
-const icons = ['Globe', 'Link', 'ShoppingBag', 'Mail', 'Music', 'Camera', 'Briefcase', 'Calendar',
-  'Heart', 'Star', 'Play', 'FileText', 'Instagram', 'Facebook', 'Youtube', 'Github', 'Linkedin',
-  'Twitter', 'X', 'TikTok', 'Dribbble', 'Spotify', 'Behance', 'Pinterest']
+const icons = [
+  'Globe',
+  'Link',
+  'ShoppingBag',
+  'Mail',
+  'Music',
+  'Camera',
+  'Briefcase',
+  'Calendar',
+  'Heart',
+  'Star',
+  'Play',
+  'FileText',
+  'Instagram',
+  'Facebook',
+  'Youtube',
+  'Github',
+  'Linkedin',
+  'Twitter',
+  'X',
+  'TikTok',
+  'Dribbble',
+  'Spotify',
+  'Behance',
+  'Pinterest',
+]
 
 function IconPicker({ value, change }) {
-  return <div className="ds-field">Icon
-    <div className="ds-icon-grid">
-      {['', ...icons].map(icon => <button className="ds-tool" key={icon} title={icon || 'None'}
-        aria-label={icon || 'None'} aria-pressed={icon === (value || '')} onClick={() => change(icon)}>
-        {icon ? <BioIcon name={icon} size={17} /> : <X size={17} />}
-      </button>)}
+  return (
+    <div className="ds-field">
+      Icon
+      <div className="ds-icon-grid">
+        {['', ...icons].map((icon) => (
+          <button
+            className="ds-tool"
+            key={icon}
+            title={icon || 'None'}
+            aria-label={icon || 'None'}
+            aria-pressed={icon === (value || '')}
+            onClick={() => change(icon)}
+          >
+            {icon ? <BioIcon name={icon} size={17} /> : <X size={17} />}
+          </button>
+        ))}
+      </div>
     </div>
-  </div>
+  )
 }
 
 function ItemList({ block, setItems, pickMedia }) {
@@ -272,174 +437,375 @@ function ItemList({ block, setItems, pickMedia }) {
   const name = social ? 'social link' : 'image'
   function add() {
     if (social) {
-      const network = ['Instagram', 'Youtube', 'TikTok', 'Twitter', 'Facebook', 'Linkedin']
-        .find(net => !items.some(item => item.icon === net))
+      const network = ['Instagram', 'Youtube', 'TikTok', 'Twitter', 'Facebook', 'Linkedin'].find(
+        (net) => !items.some((item) => item.icon === net),
+      )
       setItems([...items, { icon: network || 'Globe', url: '' }])
     } else {
-      pickMedia(asset => setItems([...items, { image: asset.url, url: '', title: '' }]))
+      pickMedia((asset) => setItems([...items, { image: asset.url, url: '', title: '' }]))
     }
   }
-  return <>
-    {items.map((item, index) => {
-      const update = partial => setItems(items.map((old, i) => i === index ? { ...old, ...partial } : old), index + Object.keys(partial)[0])
-      function move(offset) {
-        const next = [...items]
-        next.splice(index, 1)
-        next.splice(index + offset, 0, item)
-        setItems(next)
-      }
-      return <div className="ds-item" key={index}>
-        <div className="ds-row">
-          <strong>{social ? 'Link' : 'Image'} {index + 1}</strong>
-          <Tool icon={ArrowUp} label={`Move ${name} up`} disabled={!index} onClick={() => move(-1)} />
-          <Tool icon={ArrowDown} label={`Move ${name} down`} disabled={index === items.length - 1} onClick={() => move(1)} />
-          <Tool icon={Trash2} label={`Remove ${name}`} onClick={() => setItems(items.filter((_, i) => index !== i))} />
-        </div>
-        {social ? <label className="ds-network">
-          <BioIcon name={item.icon} size={20} />
-          <select aria-label="Social icon" className="field" value={item.icon} onChange={e => update({ icon: e.target.value })}>
-            {icons.map(key => <option key={key}>{key}</option>)}
-          </select>
-        </label> : <>
-          <MediaField pickMedia={pickMedia} label="Photo" value={item.image} change={image => update({ image })} />
-          <Field label="Caption" value={item.title} change={title => update({ title })} />
-        </>}
-        <Field label="URL" value={item.url} placeholder="https://" change={url => update({ url })} />
-      </div>
-    })}
-    <button className="btn ds-add-item" onClick={add}><Plus size={16} /> Add {name}</button>
-  </>
+  return (
+    <>
+      {items.map((item, index) => {
+        const update = (partial) =>
+          setItems(
+            items.map((old, i) => (i === index ? { ...old, ...partial } : old)),
+            index + Object.keys(partial)[0],
+          )
+        function move(offset) {
+          const next = [...items]
+          next.splice(index, 1)
+          next.splice(index + offset, 0, item)
+          setItems(next)
+        }
+        return (
+          <div className="ds-item" key={index}>
+            <div className="ds-row">
+              <strong>
+                {social ? 'Link' : 'Image'} {index + 1}
+              </strong>
+              <Tool icon={ArrowUp} label={`Move ${name} up`} disabled={!index} onClick={() => move(-1)} />
+              <Tool
+                icon={ArrowDown}
+                label={`Move ${name} down`}
+                disabled={index === items.length - 1}
+                onClick={() => move(1)}
+              />
+              <Tool
+                icon={Trash2}
+                label={`Remove ${name}`}
+                onClick={() => setItems(items.filter((_, i) => index !== i))}
+              />
+            </div>
+            {social ? (
+              <label className="ds-network">
+                <BioIcon name={item.icon} size={20} />
+                <select
+                  aria-label="Social icon"
+                  className="field"
+                  value={item.icon}
+                  onChange={(e) => update({ icon: e.target.value })}
+                >
+                  {icons.map((key) => (
+                    <option key={key}>{key}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <>
+                <MediaField
+                  pickMedia={pickMedia}
+                  label="Photo"
+                  value={item.image}
+                  change={(image) => update({ image })}
+                />
+                <Field label="Caption" value={item.title} change={(title) => update({ title })} />
+              </>
+            )}
+            <Field label="URL" value={item.url} placeholder="https://" change={(url) => update({ url })} />
+          </div>
+        )
+      })}
+      <button className="btn ds-add-item" onClick={add}>
+        <Plus size={16} /> Add {name}
+      </button>
+    </>
+  )
 }
 
 function BlockPanel({ block, update, pickMedia, actions, index, count }) {
   const { type, hidden } = block
   const defaults = library[type][2]
-  const field = key => ({
+  const field = (key) => ({
     value: block[key] ?? defaults[key],
-    change: value => update({ [key]: value }, key),
+    change: (value) => update({ [key]: value }, key),
   })
   const isProfile = type === 'profile'
   const urlLabel = { video: 'YouTube URL', rss: 'Feed URL', file: 'File URL' }
-  return <>
-    <div className="ds-actions">
-      <Tool label="Move up" icon={ArrowUp} onClick={() => actions.move(index - 1)} disabled={!index} />
-      <Tool label="Move down" icon={ArrowDown} onClick={() => actions.move(index + 1)} disabled={index === count - 1} />
-      <Tool label={hidden ? 'Show block' : 'Hide block'} icon={hidden ? EyeOff : Eye} onClick={actions.toggle} aria-pressed={!!hidden} />
-      <span />
-      <Tool label="Copy block" icon={Copy} onClick={actions.copy} />
-      <Tool label="Duplicate block" icon={CopyPlus} onClick={actions.duplicate} />
-      <Tool label="Delete block" icon={Trash2} onClick={actions.remove} />
-    </div>
-    <div className="ds-panel-body">
-      <section className="ds-section">
-        {hidden && <p className="ds-note">This block is hidden from visitors.</p>}
-        {isProfile && <>
-          <MediaField label="Profile photo" pickMedia={pickMedia} {...field('image')} />
-          <Choices label="Photo shape" options={[['circle', 'Circle'], ['square', 'Square'], ['none', 'Hidden']]} {...field('shape')} />
-        </>}
-        {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
-        {type === 'experience' && <Field label="Date" {...field('date')} />}
-        {'description' in defaults && <Field area rows={4} label={isProfile ? 'Bio' : 'Description'} {...field('description')} />}
-        {type === 'file' && <MediaField label="File" file pickMedia={pickMedia} {...field('url')} />}
-        {'url' in defaults && <Field label={urlLabel[type] || 'Link URL'} inputMode="url" placeholder="https://" {...field('url')} />}
-        {type === 'link' && <IconPicker {...field('icon')} />}
-        {['image', 'link', 'post'].includes(type) && <MediaField label={type === 'link' ? 'Thumbnail' : 'Image'} pickMedia={pickMedia} {...field('image')} />}
-        {type === 'gallery' && <Choices label="Columns" options={[[1, '1'], [2, '2'], [3, '3'], [4, '4']]} {...field('columns')} />}
-        {'items' in defaults && <ItemList block={block} pickMedia={pickMedia} setItems={(items, key) => update({ items }, key)} />}
-        {type === 'spacer' && <Range label="Spacer height" min={4} max={160} {...field('height')} />}
-        {type === 'divider' && <p className="ds-note">A horizontal line that separates sections on your page. Use the arrows to move it.</p>}
-      </section>
-    </div>
-  </>
+  return (
+    <>
+      <div className="ds-actions">
+        <Tool label="Move up" icon={ArrowUp} onClick={() => actions.move(index - 1)} disabled={!index} />
+        <Tool
+          label="Move down"
+          icon={ArrowDown}
+          onClick={() => actions.move(index + 1)}
+          disabled={index === count - 1}
+        />
+        <Tool
+          label={hidden ? 'Show block' : 'Hide block'}
+          icon={hidden ? EyeOff : Eye}
+          onClick={actions.toggle}
+          aria-pressed={!!hidden}
+        />
+        <span />
+        <Tool label="Copy block" icon={Copy} onClick={actions.copy} />
+        <Tool label="Duplicate block" icon={CopyPlus} onClick={actions.duplicate} />
+        <Tool label="Delete block" icon={Trash2} onClick={actions.remove} />
+      </div>
+      <div className="ds-panel-body">
+        <section className="ds-section">
+          {hidden && <p className="ds-note">This block is hidden from visitors.</p>}
+          {isProfile && (
+            <>
+              <MediaField label="Profile photo" pickMedia={pickMedia} {...field('image')} />
+              <Choices
+                label="Photo shape"
+                options={[
+                  ['circle', 'Circle'],
+                  ['square', 'Square'],
+                  ['none', 'Hidden'],
+                ]}
+                {...field('shape')}
+              />
+            </>
+          )}
+          {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
+          {type === 'experience' && <Field label="Date" {...field('date')} />}
+          {'description' in defaults && (
+            <Field area rows={4} label={isProfile ? 'Bio' : 'Description'} {...field('description')} />
+          )}
+          {type === 'file' && <MediaField label="File" file pickMedia={pickMedia} {...field('url')} />}
+          {'url' in defaults && (
+            <Field
+              label={urlLabel[type] || 'Link URL'}
+              inputMode="url"
+              placeholder="https://"
+              {...field('url')}
+            />
+          )}
+          {type === 'rss' && (
+            <p className="ds-note">
+              Use an HTTPS RSS or Atom feed that allows browser access (CORS). If the source blocks access,
+              visitors see a link to the feed instead.
+            </p>
+          )}
+          {type === 'link' && <IconPicker {...field('icon')} />}
+          {['image', 'link', 'post'].includes(type) && (
+            <MediaField
+              label={type === 'link' ? 'Thumbnail' : 'Image'}
+              pickMedia={pickMedia}
+              {...field('image')}
+            />
+          )}
+          {type === 'gallery' && (
+            <Choices
+              label="Columns"
+              options={[
+                [1, '1'],
+                [2, '2'],
+                [3, '3'],
+                [4, '4'],
+              ]}
+              {...field('columns')}
+            />
+          )}
+          {'items' in defaults && (
+            <ItemList block={block} pickMedia={pickMedia} setItems={(items, key) => update({ items }, key)} />
+          )}
+          {type === 'spacer' && <Range label="Spacer height" min={4} max={160} {...field('height')} />}
+          {type === 'divider' && (
+            <p className="ds-note">
+              A horizontal line that separates sections on your page. Use the arrows to move it.
+            </p>
+          )}
+        </section>
+      </div>
+    </>
+  )
 }
 
 function Card({ type, add }) {
   const [label, Icon] = library[type]
-  const { listeners, attributes, setNodeRef, isDragging } = useDraggable({ id: `add-${type}`, data: { type } })
-  return <button ref={setNodeRef} {...attributes} {...listeners} className={`ds-card ds-${type}`}
-    onClick={() => add(type)} aria-label={`Add ${label}`} data-dragging={isDragging}>
-    <Icon size={23} /><span>{label}</span><Plus className="ds-plus" size={14} />
-  </button>
+  const { listeners, attributes, setNodeRef, isDragging } = useDraggable({
+    id: `add-${type}`,
+    data: { type },
+  })
+  return (
+    <button
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className={`ds-card ds-${type}`}
+      onClick={() => add(type)}
+      aria-label={`Add ${label}`}
+      data-dragging={isDragging}
+    >
+      <Icon size={23} />
+      <span>{label}</span>
+      <Plus className="ds-plus" size={14} />
+    </button>
+  )
 }
 
 function Library({ add }) {
   const [query, setQuery] = useState('')
-  const match = type => library[type][0].toLowerCase().includes(query.trim().toLowerCase())
-  return <div className="ds-panel-body ds-library">
-    <label className="ds-search"><Search size={17} />
-      <input aria-label="Search blocks" type="search" placeholder="Search blocks" value={query} onChange={e => setQuery(e.target.value)} />
-    </label>
-    <p className="ds-help">Drag or click a block to add it.</p>
-    {Object.entries(sections).map(([name, types]) => {
-      const visible = types.filter(match)
-      return visible.length > 0 && <section key={name}>
-        <h3>{name}</h3>
-        <div className="ds-card-grid">{visible.map(type => <Card key={type} add={add} type={type} />)}</div>
-      </section>
-    })}
-    {!Object.keys(library).some(match) && <p className="ds-note">No matching blocks.</p>}
-  </div>
+  const match = (type) => library[type][0].toLowerCase().includes(query.trim().toLowerCase())
+  return (
+    <div className="ds-panel-body ds-library">
+      <label className="ds-search">
+        <Search size={17} />
+        <input
+          aria-label="Search blocks"
+          type="search"
+          placeholder="Search blocks"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      <p className="ds-help">Drag or click a block to add it.</p>
+      {Object.entries(sections).map(([name, types]) => {
+        const visible = types.filter(match)
+        return (
+          visible.length > 0 && (
+            <section key={name}>
+              <h3>{name}</h3>
+              <div className="ds-card-grid">
+                {visible.map((type) => (
+                  <Card key={type} add={add} type={type} />
+                ))}
+              </div>
+            </section>
+          )
+        )
+      })}
+      {!Object.keys(library).some(match) && <p className="ds-note">No matching blocks.</p>}
+    </div>
+  )
 }
 
 function Layers({ blocks, select, selected, update, open, move }) {
-  return <div className="ds-panel-body ds-layers">
-    {!blocks.length && <button className="btn" onClick={open}><Plus size={16} />Add your first block</button>}
-    {blocks.map((block, index) => {
-      const [name, Icon] = library[block.type]
-      return <div key={block.id} className="ds-layer" data-active={selected === block.id}>
-        <button title={block.title || name} onClick={() => select(block.id)}><Icon size={17} /><span>{block.title || name}</span></button>
-        <Tool icon={ArrowUp} label={`Move ${name} up`} disabled={!index} onClick={() => move(index, index - 1)} />
-        <Tool icon={ArrowDown} label={`Move ${name} down`} disabled={index === blocks.length - 1} onClick={() => move(index, index + 1)} />
-        <Tool icon={block.hidden ? EyeOff : Eye} label={`${block.hidden ? 'Show' : 'Hide'} ${name}`}
-          onClick={() => update(block.id, { hidden: !block.hidden })} />
-      </div>
-    })}
-  </div>
+  return (
+    <div className="ds-panel-body ds-layers">
+      {!blocks.length && (
+        <button className="btn" onClick={open}>
+          <Plus size={16} />
+          Add your first block
+        </button>
+      )}
+      {blocks.map((block, index) => {
+        const [name, Icon] = library[block.type]
+        return (
+          <div key={block.id} className="ds-layer" data-active={selected === block.id}>
+            <button title={block.title || name} onClick={() => select(block.id)}>
+              <Icon size={17} />
+              <span>{block.title || name}</span>
+            </button>
+            <Tool
+              icon={ArrowUp}
+              label={`Move ${name} up`}
+              disabled={!index}
+              onClick={() => move(index, index - 1)}
+            />
+            <Tool
+              icon={ArrowDown}
+              label={`Move ${name} down`}
+              disabled={index === blocks.length - 1}
+              onClick={() => move(index, index + 1)}
+            />
+            <Tool
+              icon={block.hidden ? EyeOff : Eye}
+              label={`${block.hidden ? 'Show' : 'Hide'} ${name}`}
+              onClick={() => update(block.id, { hidden: !block.hidden })}
+            />
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 function EditableBlock({ block, node, select, active, drop }) {
   const [label] = library[block.type]
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: block.id, data: { type: block.type, blockId: block.id },
+    id: block.id,
+    data: { type: block.type, blockId: block.id },
   })
-  return <div ref={setNodeRef} {...attributes} {...listeners} className="ds-block" data-builder-id={block.id}
-    data-active={active} data-dragging={isDragging} data-drop={drop} aria-label={`Edit ${label}: ${block.title || ''}`}
-    onClickCapture={e => { e.preventDefault(); e.stopPropagation(); select(block.id) }}
-    onKeyDown={e => {
-      if (e.key === 'Enter' || e.key === ' ') {
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      className="ds-block"
+      data-builder-id={block.id}
+      data-active={active}
+      data-dragging={isDragging}
+      data-drop={drop}
+      aria-label={`Edit ${label}: ${block.title || ''}`}
+      onClickCapture={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         select(block.id)
-      }
-    }}>
-    <div inert>
-      {block.hidden ? <span className="ds-hidden"><EyeOff size={14} /> {block.title || label}</span> : node}
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          select(block.id)
+        }
+      }}
+    >
+      <div inert>
+        {block.hidden ? (
+          <span className="ds-hidden">
+            <EyeOff size={14} /> {block.title || label}
+          </span>
+        ) : (
+          node
+        )}
+      </div>
+      <span className="ds-grip">
+        <GripVertical size={15} />
+      </span>
     </div>
-    <span className="ds-grip"><GripVertical size={15} /></span>
-  </div>
+  )
 }
 
 function Canvas({ content, selected, select, dropAt, canvas, addFirst }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'canvas' })
-  return <div className="ds-frame">
-    <div className="ds-scroll" ref={canvas}>
-      <div className="ds-sheet" ref={setNodeRef} data-over={isOver}>
-        <Bio content={content} wrapBlock={(block, node, index) => {
-          const last = content.blocks.length - 1
-          const drop = dropAt === index ? 'before' : index === last && dropAt === last + 1 ? 'after' : ''
-          return <EditableBlock key={block.id} block={block} node={node} select={select}
-            active={selected === block.id} drop={drop} />
-        }} />
-        {!content.blocks.length && <button className="ds-empty" onClick={addFirst}>
-          <span><Plus size={24} /></span>Add your first block
-        </button>}
+  return (
+    <div className="ds-frame">
+      <div className="ds-scroll" ref={canvas}>
+        <div className="ds-sheet" ref={setNodeRef} data-over={isOver}>
+          <Bio
+            content={content}
+            wrapBlock={(block, node, index) => {
+              const last = content.blocks.length - 1
+              const drop = dropAt === index ? 'before' : index === last && dropAt === last + 1 ? 'after' : ''
+              return (
+                <EditableBlock
+                  key={block.id}
+                  block={block}
+                  node={node}
+                  select={select}
+                  active={selected === block.id}
+                  drop={drop}
+                />
+              )
+            }}
+          />
+          {!content.blocks.length && (
+            <button className="ds-empty" onClick={addFirst}>
+              <span>
+                <Plus size={24} />
+              </span>
+              Add your first block
+            </button>
+          )}
+        </div>
       </div>
     </div>
-  </div>
+  )
 }
 
 function DragBadge({ type }) {
   const [label, Icon] = library[type]
-  return <div className="ds-badge"><Icon size={17} />{label}</div>
+  return (
+    <div className="ds-badge">
+      <Icon size={17} />
+      {label}
+    </div>
+  )
 }
 
 function Share({ draft, visit, close, publish, success }) {
@@ -472,107 +838,243 @@ function Share({ draft, visit, close, publish, success }) {
 
   async function saveSlug(e) {
     e.preventDefault()
-    if (valid && await flush({ slug: value })) {
+    if (valid && (await flush({ slug: value }))) {
       setCopied(false)
       setEditing(false)
     }
   }
 
-  return <dialog ref={dialog} className="ds-share" aria-label="Share page" onCancel={close}
-    onClick={e => { if (e.target === dialog.current) close() }}>
-    <div>
-      <div className="ds-row">
-        <h2>{live && success ? 'Your page is live!' : 'Share page'}</h2>
-        <Tool label="Close sharing" icon={X} onClick={close} />
-      </div>
-      <p>{live ? 'Anyone with this link can see your published page.' : 'Publish your page to make this link available.'}</p>
-      {editing ? <form onSubmit={saveSlug}>
-        <Field label="Page address" value={value} maxLength={80} autoFocus change={v => setValue(v.toLowerCase())} />
-        <p>{!valid ? 'Use letters, numbers and single hyphens between words.' :
-          live ? 'Your previous URL will stop working immediately.' : `Your link will end in /p/${value}.`}</p>
+  return (
+    <dialog
+      ref={dialog}
+      className="ds-share"
+      aria-label="Share page"
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === dialog.current) close()
+      }}
+    >
+      <div>
         <div className="ds-row">
-          <button className="btn" type="button" onClick={() => setEditing(false)}>Cancel</button>
-          <button className="btn primary" disabled={busy || !valid}>Save URL</button>
+          <h2>{live && success ? 'Your page is live!' : 'Share page'}</h2>
+          <Tool label="Close sharing" icon={X} onClick={close} />
         </div>
-      </form> : <>
-        <div className="ds-share-link">
-          <Link2 size={17} />
-          <input aria-label="Public link" ref={link} readOnly value={url} onFocus={e => e.target.select()} />
-          <Tool icon={PencilLine} label="Edit URL" onClick={() => { setValue(slug); setEditing(true) }} />
-          {live && <a aria-label="Open published page" title="Open published page" href={url} target="_blank" rel="noreferrer"><ExternalLink size={17} /></a>}
-        </div>
-        <button className="btn primary" disabled={busy} onClick={live ? copyURL : publish}>
-          {live ? copied ? <><Check size={16} />Copied</> : <><Copy size={16} />Copy link</> : <><Rocket size={16} />Publish page</>}
-        </button>
-        <div className="ds-links">
-          <button disabled={busy} onClick={() => visit('/qr/')}><QrCode size={18} />QR codes<ChevronRight size={16} /></button>
-          <button disabled={busy} onClick={() => visit('/analytics/')}><ChartNoAxesCombined size={18} />Analytics<ChevronRight size={16} /></button>
-        </div>
-        {live && (confirm ? <>
-          <p>Unpublish this page? Visitors will lose access, but your draft will be kept.</p>
-          <div className="ds-row">
-            <button className="btn" onClick={() => setConfirm(false)}>Cancel</button>
-            <button className="btn danger" disabled={busy} onClick={async () => {
-              if (await flush({ action: 'unpublish' })) close()
-            }}>Unpublish</button>
-          </div>
-        </> : <button className="ds-unpublish" onClick={() => setConfirm(true)}>Unpublish page</button>)}
-      </>}
-      {error && <p role="alert">{error}</p>}
-    </div>
-  </dialog>
+        <p>
+          {live
+            ? 'Anyone with this link can see your published page.'
+            : 'Publish your page to make this link available.'}
+        </p>
+        {editing ? (
+          <form onSubmit={saveSlug}>
+            <Field
+              label="Page address"
+              value={value}
+              maxLength={80}
+              autoFocus
+              change={(v) => setValue(v.toLowerCase())}
+            />
+            <p>
+              {!valid
+                ? 'Use letters, numbers and single hyphens between words.'
+                : live
+                  ? 'Your previous URL will stop working immediately.'
+                  : `Your link will end in /p/${value}.`}
+            </p>
+            <div className="ds-row">
+              <button className="btn" type="button" onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+              <button className="btn primary" disabled={busy || !valid}>
+                Save URL
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            <div className="ds-share-link">
+              <Link2 size={17} />
+              <input
+                aria-label="Public link"
+                ref={link}
+                readOnly
+                value={url}
+                onFocus={(e) => e.target.select()}
+              />
+              <Tool
+                icon={PencilLine}
+                label="Edit URL"
+                onClick={() => {
+                  setValue(slug)
+                  setEditing(true)
+                }}
+              />
+              {live && (
+                <a
+                  aria-label="Open published page"
+                  title="Open published page"
+                  href={url}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={17} />
+                </a>
+              )}
+            </div>
+            <button className="btn primary" disabled={busy} onClick={live ? copyURL : publish}>
+              {live ? (
+                copied ? (
+                  <>
+                    <Check size={16} />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy size={16} />
+                    Copy link
+                  </>
+                )
+              ) : (
+                <>
+                  <Rocket size={16} />
+                  Publish page
+                </>
+              )}
+            </button>
+            <div className="ds-links">
+              <button disabled={busy} onClick={() => visit('/qr/')}>
+                <QrCode size={18} />
+                QR codes
+                <ChevronRight size={16} />
+              </button>
+              <button disabled={busy} onClick={() => visit('/analytics/')}>
+                <ChartNoAxesCombined size={18} />
+                Analytics
+                <ChevronRight size={16} />
+              </button>
+            </div>
+            {live &&
+              (confirm ? (
+                <>
+                  <p>Unpublish this page? Visitors will lose access, but your draft will be kept.</p>
+                  <div className="ds-row">
+                    <button className="btn" onClick={() => setConfirm(false)}>
+                      Cancel
+                    </button>
+                    <button
+                      className="btn danger"
+                      disabled={busy}
+                      onClick={async () => {
+                        if (await flush({ action: 'unpublish' })) close()
+                      }}
+                    >
+                      Unpublish
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <button className="ds-unpublish" onClick={() => setConfirm(true)}>
+                  Unpublish page
+                </button>
+              ))}
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </div>
+    </dialog>
+  )
 }
 
 function Preview({ content, close }) {
   const [device, setDevice] = useState('mobile')
-  return <div className="ds-preview">
-    <header className="ds-bar">
-      <button className="btn" onClick={close} autoFocus><ArrowLeft size={17} />Back to editor</button>
-      <Choices label="Preview" options={[['mobile', 'Mobile', Smartphone], ['desktop', 'Desktop', Monitor]]}
-        value={device} change={setDevice} />
-    </header>
-    <div className="ds-workspace" data-device={device}>
-      <div className="ds-frame">
-        <div className="ds-scroll"><Bio content={content} /></div>
+  return (
+    <div className="ds-preview">
+      <header className="ds-bar">
+        <button className="btn" onClick={close} autoFocus>
+          <ArrowLeft size={17} />
+          Back to editor
+        </button>
+        <Choices
+          label="Preview"
+          options={[
+            ['mobile', 'Mobile', Smartphone],
+            ['desktop', 'Desktop', Monitor],
+          ]}
+          value={device}
+          change={setDevice}
+        />
+      </header>
+      <div className="ds-workspace" data-device={device}>
+        <div className="ds-frame">
+          <div className="ds-scroll">
+            <Bio content={content} />
+          </div>
+        </div>
       </div>
     </div>
-  </div>
+  )
 }
 
 function Toolbar({ draft, visit, publish, preview, share }) {
   const { busy, doc, edit, status, flush, canUndo, canRedo, step, live } = draft
   const [StatusIcon, statusText] = {
-    saved: [CloudCheck, 'Draft saved'], dirty: [CloudUpload, 'Saving…'],
-    saving: [LoaderCircle, 'Saving…'], error: [CircleAlert, 'Retry save'],
+    saved: [CloudCheck, 'Draft saved'],
+    dirty: [CloudUpload, 'Saving…'],
+    saving: [LoaderCircle, 'Saving…'],
+    error: [CircleAlert, 'Retry save'],
   }[status]
-  return <header className="ds-bar">
-    <Tool icon={ArrowLeft} label="Back to pages" disabled={busy} onClick={() => visit('/')} />
-    <span className="ds-rule" />
-    <div className="ds-heading">
-      <label>
-        <span aria-hidden>{doc.title || 'Untitled'}</span>
-        <input aria-label="Page title" placeholder="Untitled" value={doc.title} maxLength={120} size={1}
-          onChange={e => edit({ title: e.target.value }, 'pageTitle')}
-          onBlur={() => {
-            const title = doc.title.trim() || 'Untitled'
-            if (title !== doc.title) edit({ title }, 'pageTitle')
-          }} onKeyDown={e => { if (e.key === 'Enter') e.target.blur() }} />
-        <PencilLine size={14} />
-      </label>
-      <button className="ds-status" aria-live="polite" disabled={status !== 'error'}
-        onClick={() => flush()}><StatusIcon size={15} />{statusText}</button>
-    </div>
-    <div className="ds-history">
-      <Tool icon={Undo2} label="Undo" disabled={!canUndo || busy} onClick={() => step()} />
-      <Tool icon={Redo2} label="Redo" disabled={!canRedo || busy} onClick={() => step(true)} />
-    </div>
-    <span className="ds-rule" />
-    <button className="btn" onClick={preview} aria-label="Preview"><Eye size={17} /><span>Preview</span></button>
-    <button className="btn" onClick={share} aria-label="Share"><Share2 size={16} /><span>Share</span></button>
-    <button className="btn primary" onClick={publish} disabled={busy}>
-      {busy ? <LoaderCircle size={16} /> : <Rocket size={16} />}{live ? 'Update' : 'Publish'}
-    </button>
-  </header>
+  return (
+    <header className="ds-bar">
+      <Tool icon={ArrowLeft} label="Back to pages" disabled={busy} onClick={() => visit('/')} />
+      <span className="ds-rule" />
+      <div className="ds-heading">
+        <label>
+          <span aria-hidden>{doc.title || 'Untitled'}</span>
+          <input
+            aria-label="Page title"
+            placeholder="Untitled"
+            value={doc.title}
+            maxLength={120}
+            size={1}
+            onChange={(e) => edit({ title: e.target.value }, 'pageTitle')}
+            onBlur={() => {
+              const title = doc.title.trim() || 'Untitled'
+              if (title !== doc.title) edit({ title }, 'pageTitle')
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.target.blur()
+            }}
+          />
+          <PencilLine size={14} />
+        </label>
+        <button
+          className="ds-status"
+          aria-live="polite"
+          disabled={status !== 'error'}
+          onClick={() => flush()}
+        >
+          <StatusIcon size={15} />
+          {statusText}
+        </button>
+      </div>
+      <div className="ds-history">
+        <Tool icon={Undo2} label="Undo" disabled={!canUndo || busy} onClick={() => step()} />
+        <Tool icon={Redo2} label="Redo" disabled={!canRedo || busy} onClick={() => step(true)} />
+      </div>
+      <span className="ds-rule" />
+      <button className="btn" onClick={preview} aria-label="Preview">
+        <Eye size={17} />
+        <span>Preview</span>
+      </button>
+      <button className="btn" onClick={share} aria-label="Share">
+        <Share2 size={16} />
+        <span>Share</span>
+      </button>
+      <button className="btn primary" onClick={publish} disabled={busy}>
+        {busy ? <LoaderCircle size={16} /> : <Rocket size={16} />}
+        {live ? 'Update' : 'Publish'}
+      </button>
+    </header>
+  )
 }
 
 // Return the slot between two blocks, including above the first and below the last.
@@ -601,7 +1103,14 @@ function dragOffset({ transform, activatorEvent, activeNodeRect }) {
 
 export default function Designer({ page, save, go, notify, pickMedia }) {
   const draft = useDraft(page, save, notify)
-  const { doc: { content }, edit, step, flush, live, busy } = draft
+  const {
+    doc: { content },
+    edit,
+    step,
+    flush,
+    live,
+    busy,
+  } = draft
   const { blocks, style } = content
   const [selected, setSelected] = useState(null)
   const [clipboard, setClipboard] = useState(null)
@@ -618,7 +1127,7 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 240, tolerance: 7 } }),
   )
-  const index = blocks.findIndex(b => b.id === selected)
+  const index = blocks.findIndex((b) => b.id === selected)
   const block = blocks[index]
 
   async function publish() {
@@ -647,7 +1156,9 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
   function revealBlock(id) {
     requestAnimationFrame(() => {
       if (!canvas.current) return
-      const target = [...canvas.current.querySelectorAll('[data-builder-id]')].find(el => el.dataset.builderId === id)
+      const target = [...canvas.current.querySelectorAll('[data-builder-id]')].find(
+        (el) => el.dataset.builderId === id,
+      )
       target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     })
   }
@@ -662,7 +1173,10 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
     edit({ content: { ...content, blocks: next } }, group)
   }
   function update(id, attrs, field) {
-    saveBlocks(blocks.map(b => b.id === id ? { ...b, ...attrs } : b), field && `${id}-${field}`)
+    saveBlocks(
+      blocks.map((b) => (b.id === id ? { ...b, ...attrs } : b)),
+      field && `${id}-${field}`,
+    )
   }
   function changeStyle(attrs, key) {
     edit({ content: { ...content, style: { ...style, ...attrs } } }, key)
@@ -686,11 +1200,17 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
     else select(blocks[from].id, true)
   }
   const actions = {
-    move: to => move(index, to),
-    remove: () => { saveBlocks(blocks.filter(b => b.id !== selected)); close() },
+    move: (to) => move(index, to),
+    remove: () => {
+      saveBlocks(blocks.filter((b) => b.id !== selected))
+      close()
+    },
     duplicate: () => insert(block),
     toggle: () => update(selected, { hidden: !block.hidden }),
-    copy: () => { setClipboard(block); notify('Block copied') },
+    copy: () => {
+      setClipboard(block)
+      notify('Block copied')
+    },
   }
 
   useEffect(() => {
@@ -732,65 +1252,136 @@ export default function Designer({ page, save, go, notify, pickMedia }) {
     if (at == null) return
     const { type, blockId } = active.data.current
     if (!blockId) return add(type, at)
-    const from = blocks.findIndex(b => b.id === blockId)
+    const from = blocks.findIndex((b) => b.id === blockId)
     move(from, at > from ? at - 1 : at)
   }
 
-  return <div className="ds-editor">
-    <div className="ds-shell" inert={modal === 'preview' || busy}>
-      <Toolbar draft={draft} visit={visit} publish={publish} preview={() => setModal('preview')} share={() => setModal('share')} />
-      <DndContext sensors={sensors} collisionDetection={args => {
-        pointer.current = args.pointerCoordinates
-        return pointerWithin(args)
-      }} onDragStart={e => setDragging(e.active.data.current.type)} onDragCancel={clearDrag}
-        onDragMove={() => setDropAt(insertionPoint(canvas.current, pointer.current))} onDragEnd={onDrop}>
-        <div className="ds-layout" data-side={side} data-sheet={sheet} data-drag={!!dragging}>
-          <nav className="ds-tabs" aria-label="Editor panels">
-            {Object.entries(tabs).map(([name, [label, Icon]]) => <button key={name}
-              aria-pressed={name === 'design' ? side === 'right' && !block : tab === name}
-              onClick={() => showTab(name)}><Icon size={17} />{label}</button>)}
-          </nav>
-          <button className="ds-shade" aria-label="Close panel" onClick={close} />
-          <aside className="ds-left" ref={searchPanel}>
-            <header className="ds-panel-head ds-mobile">
-              <h2>{tabs[tab][0]}</h2>
-              <Tool icon={X} label="Close panel" onClick={close} />
-            </header>
-            {tab === 'blocks' ? <Library add={add} /> :
-              <Layers blocks={blocks} select={id => select(id, true)} selected={selected} update={update}
-                move={(from, to) => move(from, to, true)} open={() => showTab('blocks')} />}
-            {clipboard && <button className="ds-paste" onClick={() => insert(clipboard)}>
-              <ClipboardPaste size={16} />Paste {library[clipboard.type][0].toLowerCase()}
-            </button>}
-          </aside>
-          <main className="ds-workspace" onClick={close}>
-            <Canvas content={content} selected={selected} select={select} canvas={canvas} dropAt={dropAt}
-              addFirst={e => {
-                e.stopPropagation()
-                showTab('blocks')
-                requestAnimationFrame(() => searchPanel.current.querySelector('input')?.focus())
-              }} />
-          </main>
-          <aside className="ds-right">
-            <header className="ds-panel-head">
-              {block ? <>
-                <Tool icon={ChevronLeft} label="Back to design" onClick={close} />
-                <h2>Edit {library[block.type][0].toLowerCase()}</h2>
-                <button className="ds-done" onClick={close}>Done</button>
-              </> : <>
-                <Palette size={18} /><h2>Page design</h2>
-                <span className="ds-mobile"><Tool icon={X} label="Close design" onClick={close} /></span>
-              </>}
-            </header>
-            {block ? <BlockPanel key={block.id} block={block} index={index} count={blocks.length}
-              update={(attrs, key) => update(selected, attrs, key)} pickMedia={pickMedia} actions={actions} /> :
-              <DesignPanel style={style} update={changeStyle} pickMedia={pickMedia} />}
-          </aside>
-        </div>
-        <DragOverlay modifiers={[dragOffset]} dropAnimation={null}>{dragging && <DragBadge type={dragging} />}</DragOverlay>
-      </DndContext>
+  return (
+    <div className="ds-editor">
+      <div className="ds-shell" inert={modal === 'preview' || busy}>
+        <Toolbar
+          draft={draft}
+          visit={visit}
+          publish={publish}
+          preview={() => setModal('preview')}
+          share={() => setModal('share')}
+        />
+        <DndContext
+          sensors={sensors}
+          collisionDetection={(args) => {
+            pointer.current = args.pointerCoordinates
+            return pointerWithin(args)
+          }}
+          onDragStart={(e) => setDragging(e.active.data.current.type)}
+          onDragCancel={clearDrag}
+          onDragMove={() => setDropAt(insertionPoint(canvas.current, pointer.current))}
+          onDragEnd={onDrop}
+        >
+          <div className="ds-layout" data-side={side} data-sheet={sheet} data-drag={!!dragging}>
+            <nav className="ds-tabs" aria-label="Editor panels">
+              {Object.entries(tabs).map(([name, [label, Icon]]) => (
+                <button
+                  key={name}
+                  aria-pressed={name === 'design' ? side === 'right' && !block : tab === name}
+                  onClick={() => showTab(name)}
+                >
+                  <Icon size={17} />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            <button className="ds-shade" aria-label="Close panel" onClick={close} />
+            <aside className="ds-left" ref={searchPanel}>
+              <header className="ds-panel-head ds-mobile">
+                <h2>{tabs[tab][0]}</h2>
+                <Tool icon={X} label="Close panel" onClick={close} />
+              </header>
+              {tab === 'blocks' ? (
+                <Library add={add} />
+              ) : (
+                <Layers
+                  blocks={blocks}
+                  select={(id) => select(id, true)}
+                  selected={selected}
+                  update={update}
+                  move={(from, to) => move(from, to, true)}
+                  open={() => showTab('blocks')}
+                />
+              )}
+              {clipboard && (
+                <button className="ds-paste" onClick={() => insert(clipboard)}>
+                  <ClipboardPaste size={16} />
+                  Paste {library[clipboard.type][0].toLowerCase()}
+                </button>
+              )}
+            </aside>
+            <main className="ds-workspace" onClick={close}>
+              <Canvas
+                content={content}
+                selected={selected}
+                select={select}
+                canvas={canvas}
+                dropAt={dropAt}
+                addFirst={(e) => {
+                  e.stopPropagation()
+                  showTab('blocks')
+                  requestAnimationFrame(() => searchPanel.current.querySelector('input')?.focus())
+                }}
+              />
+            </main>
+            <aside className="ds-right">
+              <header className="ds-panel-head">
+                {block ? (
+                  <>
+                    <Tool icon={ChevronLeft} label="Back to design" onClick={close} />
+                    <h2>Edit {library[block.type][0].toLowerCase()}</h2>
+                    <button className="ds-done" onClick={close}>
+                      Done
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Palette size={18} />
+                    <h2>Page design</h2>
+                    <span className="ds-mobile">
+                      <Tool icon={X} label="Close design" onClick={close} />
+                    </span>
+                  </>
+                )}
+              </header>
+              {block ? (
+                <BlockPanel
+                  key={block.id}
+                  block={block}
+                  index={index}
+                  count={blocks.length}
+                  update={(attrs, key) => update(selected, attrs, key)}
+                  pickMedia={pickMedia}
+                  actions={actions}
+                />
+              ) : (
+                <DesignPanel style={style} update={changeStyle} pickMedia={pickMedia} />
+              )}
+            </aside>
+          </div>
+          <DragOverlay modifiers={[dragOffset]} dropAnimation={null}>
+            {dragging && <DragBadge type={dragging} />}
+          </DragOverlay>
+        </DndContext>
+      </div>
+      {modal === 'preview' ? (
+        <Preview content={content} close={() => setModal(null)} />
+      ) : (
+        modal && (
+          <Share
+            draft={draft}
+            visit={visit}
+            close={() => setModal(null)}
+            publish={publish}
+            success={modal === 'published'}
+          />
+        )
+      )}
     </div>
-    {modal === 'preview' ? <Preview content={content} close={() => setModal(null)} /> :
-      modal && <Share draft={draft} visit={visit} close={() => setModal(null)} publish={publish} success={modal === 'published'} />}
-  </div>
+  )
 }

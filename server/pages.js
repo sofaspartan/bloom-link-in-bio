@@ -59,6 +59,7 @@ export async function editPage(record, pageId, body) {
       413,
       'Page content exceeds 200 KB.',
     )
+    check(Array.isArray(fields.content.blocks), 400, 'Page needs a list of blocks.')
   }
   const next = structuredClone(record.data)
   let page
@@ -108,7 +109,7 @@ export async function publicPage(kind, value) {
   check(page?.live && page.published, 404, 'Page not found.')
   if (kind === 'qr') return { slug: page.slug }
   const content = page.published
-  if (Array.isArray(content.blocks)) content.blocks = content.blocks.filter(block => block && !block.hidden)
+  if (Array.isArray(content.blocks)) content.blocks = content.blocks.filter((block) => block && !block.hidden)
   return { title: page.publishedTitle ?? page.title, id: page.id, content }
 }
 

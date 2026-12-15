@@ -1,0 +1,11 @@
+# Leave /api/* exclusively to the Netlify function.
+/p/:slug       /index.html  200
+/q/:code       /index.html  200
+/edit/:id      /index.html  200
+/qr/:id        /index.html  200
+/analytics/:id /index.html  200
+/media         /index.html  200
+/account       /index.html  200
+/login         /index.html  200
+/signup        /index.html  200
+/recover       /index.html  200

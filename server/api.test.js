@@ -59,6 +59,19 @@ function client(cookie = '') {
   return { call, json, cookie: () => cookie }
 }
 
+test('launch setting can disable anonymous workspace creation', async () => {
+  process.env.BLOOM_REQUIRE_ACCOUNT = '1'
+  try {
+    const a = client()
+    assert.equal((await a.json('me')).guestDisabled, true)
+    await a.json('demo', {}, 403)
+    await a.json('signup', { ...account, email: 'member@example.org' })
+    assert.equal((await a.json('me')).user.name, account.name)
+  } finally {
+    delete process.env.BLOOM_REQUIRE_ACCOUNT
+  }
+})
+
 test('logged-out signup, session revocation, recovery rotation and account deletion', async () => {
   const a = client()
   assert.deepEqual(await a.json('me'), { user: null, pages: [], media: [] })
@@ -187,16 +200,16 @@ test('first publish provisions a QR, excludes hidden blocks and respects QR dele
   const owner = client()
   await owner.json('demo', {})
   const content = { ...page.content, blocks: [...page.content.blocks, { hidden: true, value: 'private' }] }
-  const draft = await owner.json('pages', { ...page, content, slug:'studio-page' })
+  const draft = await owner.json('pages', { ...page, content, slug: 'studio-page' })
   const edit = `pages/${draft.id}`
-  const live = await owner.json(edit, { action:'publish' })
+  const live = await owner.json(edit, { action: 'publish' })
   assert.equal(live.codes.length, 1)
   const scan = `qr/${live.codes[0].id}`
   assert.deepEqual((await client().json('public/studio-page')).content, page.content)
-  await owner.json(edit, { slug:'renamed-studio' })
-  assert.equal((await client().json(scan)).slug,'renamed-studio')
-  await owner.json(edit, { action:'unpublish', codes:[] })
-  assert.deepEqual((await owner.json(edit, { action:'publish' })).codes,[])
+  await owner.json(edit, { slug: 'renamed-studio' })
+  assert.equal((await client().json(scan)).slug, 'renamed-studio')
+  await owner.json(edit, { action: 'unpublish', codes: [] })
+  assert.deepEqual((await owner.json(edit, { action: 'publish' })).codes, [])
   await client().json(scan, undefined, 404)
 })
 
