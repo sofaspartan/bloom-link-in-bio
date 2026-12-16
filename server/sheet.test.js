@@ -18,6 +18,9 @@ test('the csv template maps icons, emails, and the example person', () => {
   assert.equal(person.location, 'Brooklyn')
   assert.equal(person.linkTitle, 'Portfolio')
   assert.equal(person.link, 'https://example.com')
+  assert.equal(person.email, 'hello@example.com')
+  assert.equal(person.work, '(718) 555-0100')
+  assert.equal(person.mobile, '(917) 555-0199')
   assert.deepEqual(person.socials, [
     { icon: 'Instagram', url: 'https://instagram.com/example' },
     { icon: 'Linkedin', url: 'https://linkedin.com/in/example' },
@@ -32,9 +35,17 @@ test('spreadsheet rows accept named columns, quotes, and semicolons', () => {
   assert.equal(people[0].name, 'Chen, Mia')
   assert.equal(people[0].socials[0].icon, 'Instagram')
   assert.equal(people[0].socials[0].url, 'https://instagram.com/mia')
-  assert.equal(people[0].socials[1].icon, 'Mail')
-  assert.equal(people[0].socials[1].url, 'mailto:mia@example.com')
+  assert.equal(people[0].email, 'mia@example.com')
+  assert.equal(people[0].socials.length, 1)
   assert.equal(people[0].link, 'https://mia.example')
+
+  const phones = 'Name,Work phone,Mobile phone\nAda West,+1 (202) 555-0100,202.555.0199\nBen Ortiz,call me,123'
+  const dialed = rowsToPeople(parseDelimited(phones))
+  assert.equal(dialed.people.length, 1)
+  assert.equal(dialed.people[0].work, '+1 (202) 555-0100')
+  assert.equal(dialed.people[0].mobile, '202.555.0199')
+  assert.match(dialed.errors[0].message, /work phone/)
+  assert.match(dialed.errors[0].message, /mobile phone/)
 
   const semi = 'Name;Role;Photo\nAda West;Editor;https://images.example/ada.jpg\n\n;missing name;'
   const parsed = rowsToPeople(parseDelimited(semi))

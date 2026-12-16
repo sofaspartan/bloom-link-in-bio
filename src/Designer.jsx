@@ -46,6 +46,7 @@ import {
   NotebookText,
   Palette,
   PencilLine,
+  Phone,
   Plus,
   QrCode,
   Redo2,
@@ -76,6 +77,7 @@ const library = {
   ],
   link: ['Link', Link2, { title: 'New link', url: '', icon: '' }],
   socials: ['Socials', Share2, { items: [{ icon: 'Instagram', url: '' }] }],
+  contact: ['Contact', Phone, { title: 'Contact', layout: 'list', email: '', work: '', mobile: '' }],
   text: ['Text', Type, { title: 'Heading', description: 'Write something here.' }],
   image: ['Image', Image, { image: '', title: '', url: '' }],
   gallery: ['Gallery', Images, { items: [], columns: 2 }],
@@ -88,7 +90,7 @@ const library = {
   spacer: ['Spacer', MoveVertical, { height: 24 }],
 }
 const sections = {
-  Essentials: ['profile', 'link', 'socials', 'text'],
+  Essentials: ['profile', 'link', 'socials', 'contact', 'text'],
   Media: ['image', 'gallery', 'video', 'file'],
   Content: ['experience', 'post', 'rss'],
   Layout: ['divider', 'spacer'],
@@ -708,6 +710,34 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
           )}
           {isProfile && <ProfileFields {...{ block, update, pickMedia, layout }} />}
           {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
+          {type === 'contact' && (
+            <>
+              <Choices
+                label="Contact style"
+                value={block.layout === 'buttons' ? 'buttons' : 'list'}
+                options={[
+                  ['list', 'List'],
+                  ['buttons', 'Buttons'],
+                ]}
+                change={(mode) => update({ layout: mode }, 'layout')}
+              />
+              <Field label="Email" inputMode="email" autoComplete="email" placeholder="name@example.com" {...field('email', '')} />
+              <Field label="Work phone" inputMode="tel" autoComplete="tel" placeholder="(202) 555-0100" {...field('work', '')} />
+              <Field
+                label="Mobile phone"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="(202) 555-0199"
+                {...field('mobile', '')}
+              />
+              <p className="ds-note">List and buttons both open an email or a phone call.</p>
+              {layout && (
+                <p className="ds-note">
+                  Each person's email, work phone, and mobile phone from the group sheet fill this block.
+                </p>
+              )}
+            </>
+          )}
           {type === 'experience' && <Field label="Date" {...field('date')} />}
           {'description' in defaults && (
             <Field area rows={4} label={isProfile ? 'Bio' : 'Description'} {...field('description')} />

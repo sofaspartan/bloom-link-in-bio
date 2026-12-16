@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, FileText, Image, Play, Rss } from 'lucide-react'
+import { ArrowUpRight, FileText, Image, Phone, Play, Rss } from 'lucide-react'
 import { defaults } from './samples'
+import { contactHref, normalizeEmail, normalizePhone } from './sheet'
 import { PhotoFrame } from './PhotoFrame'
 import { arrows, iconMap } from './icons'
 import '@fontsource-variable/lora'
@@ -132,6 +133,60 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
           {title && <h1>{title}</h1>} {description && <p>{description}</p>}
         </section>
       )
+    case 'contact': {
+      const rows = [
+        ['email', 'Email', 'Mail', str(b.email)],
+        ['work', 'Work', 'Phone', str(b.work)],
+        ['mobile', 'Mobile', 'Smartphone', str(b.mobile)],
+      ]
+        .map(([key, label, icon, value]) => {
+          const clean = key === 'email' ? normalizeEmail(value) : normalizePhone(value)
+          return clean ? [key, label, icon, clean] : null
+        })
+        .filter(Boolean)
+      if (!rows.length) {
+        return editing ? (
+          <div className="bio-placeholder">
+            <Phone /> Add contact details
+          </div>
+        ) : null
+      }
+      const buttons = b.layout === 'buttons'
+      return (
+        <section className="bio-contact" data-layout={buttons ? 'buttons' : 'list'}>
+          {title && <h2>{title}</h2>}
+          {rows.map(([key, label, icon, value]) =>
+            buttons ? (
+              <Anchor
+                key={key}
+                className="bio-link"
+                data-block={`${str(b.id)}:${key}`}
+                aria-label={`${label}: ${value}`}
+                url={contactHref(key, value)}
+              >
+                <BioIcon name={icon} />
+                <span>{value}</span>
+                <ButtonArrow block={b} />
+              </Anchor>
+            ) : (
+              <Anchor
+                key={key}
+                className="bio-contact-row"
+                data-block={`${str(b.id)}:${key}`}
+                aria-label={`${label}: ${value}`}
+                url={contactHref(key, value)}
+              >
+                <BioIcon name={icon} size="1.15em" />
+                <span>
+                  <small>{label}</small>
+                  {value}
+                </span>
+              </Anchor>
+            ),
+          )}
+        </section>
+      )
+    }
     case 'socials':
       return (
         <div className="bio-social">

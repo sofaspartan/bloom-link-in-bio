@@ -20,7 +20,7 @@ import {
 import { api, copy, go, publicURL } from './api'
 import { BioIcon } from './Bio'
 import { iconLabel } from './icons'
-import { normalizeLink, normalizePhoto, parseDelimited, rowsToPeople, socialIcon, socialIcons, templateCsv } from './sheet'
+import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, parseDelimited, rowsToPeople, socialIcon, socialIcons, templateCsv } from './sheet'
 import { Alert, Modal } from './ui'
 
 function Sheet({ children }) {
@@ -172,7 +172,7 @@ function RowMenu({ page, label, notify, onToggle, onRemove }) {
 }
 
 function emptyPerson() {
-  return { name: '', role: '', location: '', photo: '', linkTitle: '', link: '', socials: [] }
+  return { name: '', role: '', location: '', email: '', work: '', mobile: '', photo: '', linkTitle: '', link: '', socials: [] }
 }
 
 function personFrom(page) {
@@ -193,6 +193,9 @@ function personPayload(fields) {
     role: fields.role.trim(),
     location: fields.location.trim(),
     photo: normalizePhoto(fields.photo) ?? fields.photo.trim(),
+    email: normalizeEmail(fields.email) ?? fields.email.trim(),
+    work: normalizePhone(fields.work) ?? fields.work.trim(),
+    mobile: normalizePhone(fields.mobile) ?? fields.mobile.trim(),
     linkTitle: fields.linkTitle.trim(),
     link: normalizeLink(fields.link) ?? fields.link.trim(),
     socials: (fields.socials ?? [])
@@ -211,7 +214,17 @@ function signature(fields) {
 
 function hasDetails(fields) {
   const payload = personPayload(fields)
-  return Boolean(payload.role || payload.location || payload.photo || payload.link || payload.linkTitle || payload.socials.length)
+  return Boolean(
+    payload.role ||
+      payload.location ||
+      payload.photo ||
+      payload.email ||
+      payload.work ||
+      payload.mobile ||
+      payload.link ||
+      payload.linkTitle ||
+      payload.socials.length,
+  )
 }
 
 function orderedMembers(group, pages, hiddenId) {
@@ -612,6 +625,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
           role: person.role,
           location: person.location,
           photo: person.photo,
+          email: person.email,
+          work: person.work,
+          mobile: person.mobile,
           linkTitle: person.linkTitle,
           link: person.link,
           socials: person.socials,
@@ -666,6 +682,44 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             value={fields.location}
             onChange={(event) =>
               page ? edit(page, { ...fields, location: event.target.value }) : editFresh({ ...fields, location: event.target.value })
+            }
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="email"
+            type="email"
+            aria-label={`Email for ${label}`}
+            placeholder={isNew ? 'name@example.com' : ''}
+            spellCheck={false}
+            value={fields.email}
+            onChange={(event) => (page ? edit(page, { ...fields, email: event.target.value }) : editFresh({ ...fields, email: event.target.value }))}
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="work"
+            type="tel"
+            aria-label={`Work phone for ${label}`}
+            placeholder={isNew ? '(202) 555-0100' : ''}
+            spellCheck={false}
+            value={fields.work}
+            onChange={(event) => (page ? edit(page, { ...fields, work: event.target.value }) : editFresh({ ...fields, work: event.target.value }))}
+          />
+        </td>
+        <td>
+          <input
+            className="sheet-input"
+            data-col="mobile"
+            type="tel"
+            aria-label={`Mobile phone for ${label}`}
+            placeholder={isNew ? '(202) 555-0199' : ''}
+            spellCheck={false}
+            value={fields.mobile}
+            onChange={(event) =>
+              page ? edit(page, { ...fields, mobile: event.target.value }) : editFresh({ ...fields, mobile: event.target.value })
             }
           />
         </td>
@@ -792,8 +846,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
         </div>
       </div>
       <p className="sub group-note">
-        Name, role, location, photo, social links, and the first link belong to each person. Colors, type, and the
-        other blocks are shared. A design change shows up as unpublished edits on live pages.
+        Name, role, location, email, phones, photo, social links, and the first link belong to each person. Colors,
+        type, and the other blocks are shared. A design change shows up as unpublished edits on live pages.
+        The contact list or buttons choice shows on live pages right away.
       </p>
       <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
       <Alert error={dialog ? '' : error} />
@@ -805,6 +860,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
               <th>Name</th>
               <th>Role</th>
               <th>Location</th>
+              <th>Email</th>
+              <th>Work phone</th>
+              <th>Mobile phone</th>
               <th>Photo</th>
               <th>Socials</th>
               <th>Link label</th>
@@ -887,6 +945,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
                           {person.name}
                           {person.role ? ` · ${person.role}` : ''}
                           {person.location ? ` · ${person.location}` : ''}
+                          {person.email ? ` · ${person.email}` : ''}
                           {person.socials.length ? ` · ${person.socials.map((item) => item.icon).join(', ')}` : ''}
                           {person.example ? ' · example row' : ''}
                         </span>
