@@ -1,24 +1,175 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ChartNoAxesColumn,
+  Copy,
   Download,
-  Eye,
+  ExternalLink,
   EyeOff,
   FileSpreadsheet,
+  Globe,
   ImagePlus,
+  MoreHorizontal,
   Palette,
   Plus,
   QrCode,
   Trash2,
   X,
 } from 'lucide-react'
-import { api, go, publicURL } from './api'
+import { api, copy, go, publicURL } from './api'
 import { BioIcon } from './Bio'
 import { iconLabel } from './icons'
 import { normalizeLink, normalizePhoto, parseDelimited, rowsToPeople, socialIcon, socialIcons, templateCsv } from './sheet'
 import { Alert, Modal } from './ui'
+
+function Sheet({ children }) {
+  const wrap = useRef(null)
+  const track = useRef(null)
+  const [thumb, setThumb] = useState({ width: 0, left: 0 })
+  const measure = useCallback(() => {
+    const el = wrap.current
+    const bar = track.current
+    if (!el || !bar) return
+    const { scrollWidth, clientWidth, scrollLeft } = el
+    const trackWidth = bar.clientWidth
+    const width = scrollWidth <= clientWidth + 1 ? trackWidth : Math.max(28, (clientWidth / scrollWidth) * trackWidth)
+    const max = Math.max(0, trackWidth - width)
+    const left = scrollWidth <= clientWidth + 1 ? 0 : (scrollLeft / (scrollWidth - clientWidth)) * max
+    setThumb({ width, left })
+  }, [])
+  useLayoutEffect(() => {
+    const el = wrap.current
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    const table = el.querySelector('table')
+    if (table) observer.observe(table)
+    el.addEventListener('scroll', measure, { passive: true })
+    return () => {
+      observer.disconnect()
+      el.removeEventListener('scroll', measure)
+    }
+  }, [measure])
+  function onPointerDown(event) {
+    if (event.button !== 0) return
+    const el = wrap.current
+    const bar = track.current
+    const rect = bar.getBoundingClientRect()
+    const thumbWidth = bar.querySelector('span').getBoundingClientRect().width
+    const pointer = (clientX) => {
+      const max = rect.width - thumbWidth
+      const ratio = max <= 0 ? 0 : (clientX - rect.left - thumbWidth / 2) / max
+      el.scrollLeft = Math.min(1, Math.max(0, ratio)) * (el.scrollWidth - el.clientWidth)
+    }
+    pointer(event.clientX)
+    event.currentTarget.setPointerCapture(event.pointerId)
+    function move(next) {
+      pointer(next.clientX)
+    }
+    function up() {
+      event.currentTarget.removeEventListener('pointermove', move)
+      event.currentTarget.removeEventListener('pointerup', up)
+    }
+    event.currentTarget.addEventListener('pointermove', move)
+    event.currentTarget.addEventListener('pointerup', up)
+  }
+  return (
+    <div className="group-sheet">
+      <div className="group-table-wrap" ref={wrap}>
+        {children}
+      </div>
+      <div className="sheet-bar" ref={track} onPointerDown={onPointerDown} aria-hidden="true">
+        <span style={{ width: thumb.width, transform: `translateX(${thumb.left}px)` }} />
+      </div>
+    </div>
+  )
+}
+
+function RowMenu({ page, label, notify, onToggle, onRemove }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef(null)
+  const panel = useRef(null)
+  const [box, setBox] = useState(null)
+  const url = publicURL(page)
+  useLayoutEffect(() => {
+    if (!open || !button.current) return
+    const rect = button.current.getBoundingClientRect()
+    const height = panel.current?.offsetHeight ?? 240
+    const below = rect.bottom + 6
+    const top = below + height > innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below
+    setBox({ top, right: Math.max(8, innerWidth - rect.right) })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    function outside(event) {
+      if (button.current?.contains(event.target) || panel.current?.contains(event.target)) return
+      setOpen(false)
+    }
+    function escape(event) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        button.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  const items = [
+    [`Copy /p/${page.slug}`, Copy, () => copy(url, notify)],
+    page.live && ['View page', ExternalLink, () => window.open(url, '_blank', 'noopener')],
+    ['QR code', QrCode, () => go('/qr/' + page.id)],
+    ['Analytics', ChartNoAxesColumn, () => go('/analytics/' + page.id)],
+    [page.live ? 'Deactivate' : 'Activate', page.live ? EyeOff : Globe, () => onToggle(page)],
+    ['Remove', Trash2, () => onRemove(), 'danger-text'],
+  ].filter(Boolean)
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="icon-btn"
+        aria-label={'More for ' + label}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((current) => !current)}
+      >
+        <MoreHorizontal size={16} />
+      </button>
+      {open &&
+        createPortal(
+          <div
+            ref={panel}
+            className="menu-panel right row-menu"
+            role="menu"
+            style={{ position: 'fixed', top: box?.top ?? -9999, right: box?.right ?? 8 }}
+          >
+            {items.map(([text, Icon, fn, cls]) => (
+              <button
+                key={text}
+                type="button"
+                role="menuitem"
+                className={cls || ''}
+                onClick={() => {
+                  setOpen(false)
+                  button.current?.focus()
+                  fn()
+                }}
+              >
+                <Icon size={17} />
+                {text}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
 
 function emptyPerson() {
   return { name: '', role: '', location: '', photo: '', linkTitle: '', link: '', socials: [] }
@@ -209,7 +360,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
   const [fresh, setFresh] = useState(emptyPerson)
   const [drafts, setDrafts] = useState({})
   const [draftPageId, setDraftPageId] = useState(null)
-  const [saving, setSaving] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -285,7 +435,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
           const mark = signature(fields)
           const target = createdRef.current
           if (!(target && savedRef.current.get(target) === mark)) {
-            setSaving('new')
             const result = await api('/groups/' + group.id, {
               action: target ? 'update' : 'add',
               ...(target && { pageId: target }),
@@ -307,8 +456,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
       } catch (err) {
         setError(err.message)
         return false
-      } finally {
-        setSaving((current) => (current === 'new' ? null : current))
       }
     })
   }
@@ -328,7 +475,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             clearDraft(page.id)
             return true
           }
-          setSaving(page.id)
           const result = await api('/groups/' + group.id, { action: 'update', pageId: page.id, person: payload })
           const saved = result.pages[0]
           lastFields.current.set(page.id, personFrom(saved))
@@ -342,8 +488,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
       } catch (err) {
         setError(err.message)
         return false
-      } finally {
-        setSaving((current) => (current === page.id ? null : current))
       }
     })
   }
@@ -491,7 +635,6 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
 
   function renderRow(page, fields, isNew) {
     const label = fields.name || 'new person'
-    const status = saving === (page?.id || 'new') ? 'Saving…' : page ? (page.live ? 'Live' : 'Draft') : 'New'
     return (
       <tr key={page?.id || 'new'} className={isNew ? 'new-row' : undefined} onBlur={(event) => onRowBlur(event, page)}>
         <td>
@@ -597,32 +740,18 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             onChange={(event) => (page ? edit(page, { ...fields, link: event.target.value }) : editFresh({ ...fields, link: event.target.value }))}
           />
         </td>
-        <td>
-          {status}
-          {page?.unpublishedChanges ? ' · Unpublished edits' : ''}
-        </td>
-        <td>{page ? `/p/${page.slug}` : '—'}</td>
-        <td>
+        <td className="row-menu">
           {page && (
-            <div className="row-actions">
-              <button className="icon-btn" title={page.live ? 'Unpublish' : 'Publish'} aria-label={(page.live ? 'Unpublish ' : 'Publish ') + label} onClick={() => toggle(page)}>
-                {page.live ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-              <button className="icon-btn" title="QR code" aria-label={'QR code for ' + label} onClick={() => go('/qr/' + page.id)}>
-                <QrCode size={16} />
-              </button>
-              <button className="icon-btn" title="Analytics" aria-label={'Analytics for ' + label} onClick={() => go('/analytics/' + page.id)}>
-                <ChartNoAxesColumn size={16} />
-              </button>
-              {page.live && (
-                <a className="icon-btn" title="View live page" aria-label={'View ' + label} href={publicURL(page)} target="_blank" rel="noreferrer">
-                  <Eye size={16} />
-                </a>
-              )}
-              <button className="icon-btn" title="Remove from group" aria-label={'Delete ' + label} onClick={() => { setError(''); setDialog({ remove: page }) }}>
-                <Trash2 size={16} />
-              </button>
-            </div>
+            <RowMenu
+              page={page}
+              label={label}
+              notify={notify}
+              onToggle={toggle}
+              onRemove={() => {
+                setError('')
+                setDialog({ remove: page })
+              }}
+            />
           )}
         </td>
       </tr>
@@ -668,7 +797,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
       </p>
       <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
       <Alert error={dialog ? '' : error} />
-      <div className="group-table-wrap">
+      <Sheet>
         <table className="group-table" onKeyDown={onTableKey}>
           <caption className="sr-only">People in {group.name}</caption>
           <thead>
@@ -680,11 +809,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
               <th>Socials</th>
               <th>Link label</th>
               <th>Link</th>
-              <th>Status</th>
-              <th>Address</th>
-              <th>
-                <span className="sr-only">Actions</span>
-              </th>
+              <th className="row-menu" aria-label="More" />
             </tr>
           </thead>
           <tbody>
@@ -692,7 +817,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
             {renderRow(null, fresh, true)}
           </tbody>
         </table>
-      </div>
+      </Sheet>
       <button className="text-btn danger-text" onClick={() => { setError(''); setDialog({ drop: true }) }}>
         <Trash2 size={16} /> Remove group
       </button>

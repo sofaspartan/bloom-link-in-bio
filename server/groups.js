@@ -150,17 +150,23 @@ async function draftMember(group, fields, taken) {
   let slug = await demoSlug(slugify(fields.name))
   while (taken.has(slug)) slug = `${slug.slice(0, 74)}-${randomUUID().slice(0, 5)}`
   taken.add(slug)
+  const id = randomUUID()
+  const content = applyFields(group.content, fields)
   return {
-    id: randomUUID(),
+    id,
     title: fields.name,
     slug,
-    content: applyFields(group.content, fields),
-    live: false,
+    content,
+    published: content,
+    publishedTitle: fields.name,
+    live: true,
+    qrInitialized: true,
     views: 0,
     clicks: 0,
     updated: Date.now(),
     groupId: group.id,
     fields,
+    codes: [{ id: randomUUID(), name: 'Main QR code', target: id, active: true }],
   }
 }
 
@@ -324,6 +330,10 @@ export async function editGroup(record, groupId, body) {
     page.fields = fields
     page.content = applyFields(group.content, fields)
     page.updated = Date.now()
+    if (page.live) {
+      page.published = applyFields(page.published ?? page.content, fields)
+      page.publishedTitle = fields.name
+    }
     return { group: presentGroup(group), pages: [await shown(owner, await savePage(page))] }
   }
 
