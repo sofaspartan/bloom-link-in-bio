@@ -59,6 +59,7 @@ const lifetime = 30 * 24 * 3600
 function cookie(value) {
   return `${cookieName()}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${value ? lifetime : 0}${local() ? '' : '; Secure'}`
 }
+export const clearCookie = () => cookie('')
 
 export async function authenticate(request) {
   const field = request.headers
@@ -153,10 +154,9 @@ export async function account(route, body, record, ip) {
   if (route === 'signup') {
     check(!record || record.data.user.guest, 409, 'Sign out before creating another account.')
     const user = { name: input.name, email: input.email }
-    const data = record ? structuredClone(record.data) : newWorkspace(user)
-    data.user = user
+    const data = newWorkspace(user)
     data.secret = await digest(input.password)
-    return signIn(record, data, reissue(data))
+    return signIn(null, data, reissue(data))
   }
   if (route === 'login' || route === 'recover') {
     await rateLimit(`${route}:${input.email}`, 10)

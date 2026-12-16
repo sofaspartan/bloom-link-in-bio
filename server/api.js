@@ -1,5 +1,5 @@
 import { ZodError } from 'zod'
-import { account, accountRoutes, authenticate } from './account.js'
+import { account, accountRoutes, authenticate, clearCookie } from './account.js'
 import { assetResponse, deleteAsset, maxFile, upload } from './media.js'
 import { editGroup, listGroups } from './groups.js'
 import { editPage, getStats, logEvent, publicPage, withTotals } from './pages.js'
@@ -42,8 +42,13 @@ async function dispatch(request, ip) {
     if (route === 'qr' && id) return Response.json(await publicPage('qr', id))
     const record = await authenticate(request)
     if (route === 'me' && !id) {
-      if (!record)
-        return Response.json({ user: null, pages: [], media: [], ...(guestDisabled && { guestDisabled }) })
+      const guestBlocked = guestDisabled && record?.data.user.guest
+      if (!record || guestBlocked) {
+        return Response.json(
+          { user: null, pages: [], media: [], ...(guestDisabled && { guestDisabled: true }) },
+          guestBlocked ? { headers: { 'Set-Cookie': clearCookie() } } : undefined,
+        )
+      }
       const { user, pages, media } = await assemble(record.data)
       return Response.json({
         user,
@@ -72,6 +77,10 @@ async function dispatch(request, ip) {
   if (route === 'events' && id) return Response.json(await logEvent(id, await jsonBody(request), ip))
   if (guestDisabled && route === 'demo') throw new ApiError(403, 'Please sign up or log in.')
   const record = await authenticate(request)
+  const guestAccount = ['signup', 'login', 'logout', 'recover']
+  if (guestDisabled && record?.data.user.guest && !guestAccount.includes(route)) {
+    throw new ApiError(401, 'Please sign up or log in.')
+  }
   if (accountRoutes.includes(route) && !id) return account(route, await jsonBody(request), record, ip)
   check(record, 401, 'Please sign in.')
   await rateLimit(`edits:${record.data.id}`, 180, 60000)

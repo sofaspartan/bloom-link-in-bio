@@ -105,7 +105,7 @@ function Feed({ url, title, staticView }) {
     </section>
   )
 }
-function Block({ block: b, editing, staticView }) {
+function Block({ block: b, editing, staticView, reserveProfile = false }) {
   const title = str(b.title),
     description = str(b.description),
     image = asset(b.image),
@@ -118,6 +118,16 @@ function Block({ block: b, editing, staticView }) {
           {coverPhoto(b) && <PhotoFrame cover src={asset(b.cover)} crop={b.coverCrop} />}
           {image && b.shape !== 'none' && (
             <PhotoFrame src={image} crop={b.imageCrop} shape={b.shape} radius={b.avatarRadius} />
+          )}
+          {!image && editing && (b.shape !== 'none' || reserveProfile) && (
+            <div
+              className="photo-frame photo-avatar photo-empty"
+              role="img"
+              aria-label="Profile photo"
+              style={b.shape === 'square' ? { borderRadius: `${b.avatarRadius ?? 16}%` } : undefined}
+            >
+              <Image aria-hidden />
+            </div>
           )}
           {title && <h1>{title}</h1>} {description && <p>{description}</p>}
         </section>
@@ -262,7 +272,7 @@ export function blockAlign(block, pageAlign) {
   return pageAlign === 'left' || pageAlign === 'right' ? pageAlign : 'center'
 }
 
-export function Bio({ content, wrapBlock, staticView = false }) {
+export function Bio({ content, wrapBlock, staticView = false, reserveProfile = false }) {
   const s = { ...defaults, ...content.style }
   const align = s.align === 'left' || s.align === 'right' ? s.align : 'center'
   const background = asset(s.image)
@@ -308,7 +318,7 @@ export function Bio({ content, wrapBlock, staticView = false }) {
                 '--unit-pack': unitAlign === 'left' ? 'flex-start' : unitAlign === 'right' ? 'flex-end' : 'center',
               }}
             >
-              <Block block={b} editing={!!wrapBlock} staticView={staticView} />
+              <Block block={b} editing={!!wrapBlock} staticView={staticView} reserveProfile={reserveProfile} />
             </div>
           )
           return wrapBlock ? wrapBlock(b, node, i) : node

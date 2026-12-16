@@ -62,7 +62,7 @@ function Identity({ user }) {
     </>
   )
 }
-export function Auth({ route, refresh, notify, user, guestDisabled }) {
+export function Auth({ route, notify, user, guestDisabled }) {
   const [codes, setCodes] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -83,15 +83,16 @@ export function Auth({ route, refresh, notify, user, guestDisabled }) {
     }
   }
   async function finish() {
-    await refresh()
-    go('/')
+    location.assign('/')
   }
   return (
     <main className="auth">
       <div className="auth-panel">
         <Logo />
         <h1>{signup ? 'Create account' : recover ? 'Recover account' : 'Welcome back'}</h1>
-        {signup && user?.guest && <p className="sub">Keep this workspace and access it from any device.</p>}
+        {signup && user?.guest && (
+          <p className="sub">This account starts empty. Guest sample pages are not copied into it.</p>
+        )}
         {recover && <p className="sub">Use one of your saved recovery codes to set a new password.</p>}
         <form className="stack" onSubmit={submit}>
           {signup ? <Identity /> : <Field type="email" label="Email" name="email" autoComplete="email" />}

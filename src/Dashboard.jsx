@@ -450,7 +450,7 @@ export default function Dashboard({ pages, groups = [], guest, notify, upsert, r
       {guest && (
         <p className="sample-note">
           Guest workspace · Starter pages include example stats.{' '}
-          <button onClick={() => go('/signup')}>Create an account</button> to keep your work.
+          <button onClick={() => go('/signup')}>Create an account</button> for your own pages.
         </p>
       )}
       {dialog?.mode === 'group' ? (
