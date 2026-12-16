@@ -81,6 +81,18 @@
   vertical-align: top;
   margin-bottom: 0.76em;
 }
+.photo-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: color-mix(in srgb, currentColor 55%, transparent);
+}
+.photo-empty svg {
+  width: 1.7em;
+  height: 1.7em;
+}
 .photo-cover {
   aspect-ratio: 11 / 4;
 }

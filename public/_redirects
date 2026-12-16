@@ -5,6 +5,8 @@
 /edit/:id      /index.html  200
 /qr/:id        /index.html  200
 /analytics/:id /index.html  200
+/group/:id         /index.html  200
+/group/:id/design  /index.html  200
 /media         /index.html  200
 /account       /index.html  200
 /login         /index.html  200

@@ -587,7 +587,7 @@ function ItemList({ block, setItems, pickMedia }) {
   )
 }
 
-function ProfileFields({ block, update, pickMedia }) {
+function ProfileFields({ block, update, pickMedia, layout }) {
   const [cropping, setCropping] = useState(null)
   const shape = block.shape ?? 'circle'
   function photo(key, label) {
@@ -623,7 +623,12 @@ function ProfileFields({ block, update, pickMedia }) {
         ]}
         change={(shape) => update({ shape })}
       />
-      {shape !== 'none' && photo('image', 'Profile photo')}
+      {(layout || shape !== 'none') && photo('image', 'Profile photo')}
+      {layout && (
+        <p className="ds-note">
+          Each person's photo in the group sheet fills this profile photo. It does not change the cover.
+        </p>
+      )}
       {shape === 'square' && (
         <Range
           label="Photo corner radius"
@@ -656,7 +661,7 @@ function ProfileFields({ block, update, pickMedia }) {
   )
 }
 
-function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText, pageAlign }) {
+function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText, pageAlign, layout }) {
   const { type, hidden } = block
   const defaults = library[type][2]
   const field = (key, fallback) => ({
@@ -701,7 +706,7 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
               change={(align) => update({ align }, 'align')}
             />
           )}
-          {isProfile && <ProfileFields {...{ block, update, pickMedia }} />}
+          {isProfile && <ProfileFields {...{ block, update, pickMedia, layout }} />}
           {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
           {type === 'experience' && <Field label="Date" {...field('date')} />}
           {'description' in defaults && (
@@ -974,7 +979,7 @@ function EditableBlock({ block, node, select, active, drop }) {
   )
 }
 
-function Canvas({ content, selected, select, dropAt, canvas, addFirst }) {
+function Canvas({ content, selected, select, dropAt, canvas, addFirst, reserveProfile }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'canvas' })
   return (
     <div className="ds-frame">
@@ -982,6 +987,7 @@ function Canvas({ content, selected, select, dropAt, canvas, addFirst }) {
         <div className="ds-sheet" ref={setNodeRef} data-over={isOver}>
           <Bio
             content={content}
+            reserveProfile={reserveProfile}
             wrapBlock={(block, node, index) => {
               const last = content.blocks.length - 1
               const drop = dropAt === index ? 'before' : index === last && dropAt === last + 1 ? 'after' : ''
@@ -1502,6 +1508,7 @@ export default function Designer({ page, save, go, notify, pickMedia, layout }) 
             <main className="ds-workspace" onClick={close}>
               <Canvas
                 content={content}
+                reserveProfile={!!layout}
                 selected={selected}
                 select={select}
                 canvas={canvas}
@@ -1540,6 +1547,7 @@ export default function Designer({ page, save, go, notify, pickMedia, layout }) 
                   pageRadius={style.radius}
                   pageText={style.text}
                   pageAlign={style.align === 'left' || style.align === 'right' ? style.align : 'center'}
+                  layout={layout}
                   index={index}
                   count={blocks.length}
                   update={(attrs, key) => update(selected, attrs, key)}

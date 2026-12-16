@@ -91,7 +91,8 @@ function Header({ route, user, logout }) {
               <>
                 <p>
                   <strong>Guest workspace</strong>These starter pages include sample analytics. Your session
-                  is tied to this browser. Sign up to keep your work.
+                  is tied to this browser. Sign up or log in for your own account. A new account does not
+                  include these sample pages.
                 </p>
                 <button
                   className="btn primary"
@@ -139,8 +140,11 @@ function Workspace({ path }) {
     document.title = (route ? route[0].toUpperCase() + route.slice(1) : 'My pages') + ' · Bloom'
     setPicker(null)
     async function load() {
-      if (data?.user) return
+      if (data?.user && !(data.guestDisabled && data.user.guest)) return
       let result = await api('/me')
+      if (result.guestDisabled && result.user?.guest) {
+        result = { user: null, pages: [], media: [], groups: [], guestDisabled: true }
+      }
       if (!auth && !result.user) {
         if (result.guestDisabled || localStorage.getItem('bloom-user')) return go('/login')
         await api('/demo', {})

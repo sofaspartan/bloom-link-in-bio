@@ -142,8 +142,51 @@ test('seeded workspaces are separate, ordered, idempotent and upgraded in place'
   }
   const guest = client(a.cookie())
   await a.json('signup', { ...account, email: 'upgrade@example.org' })
-  assert.equal((await guest.json('me')).user, null)
-  assert.deepEqual((await a.json('me')).pages, pages)
+  const upgraded = await a.json('me')
+  assert.equal(upgraded.user.email, 'upgrade@example.org')
+  assert.equal(upgraded.user.guest, undefined)
+  assert.deepEqual(upgraded.pages, [])
+  assert.equal((await guest.json('me')).user.guest, true)
+  assert.deepEqual(
+    (await guest.json('me')).pages.map((page) => page.id),
+    pages.map((page) => page.id),
+  )
+})
+
+test('logging in replaces the guest workspace', async () => {
+  const guest = client()
+  await guest.json('demo', {})
+  const other = client()
+  await other.json('signup', { name: 'Other', email: 'other-login@example.org', password: account.password })
+  await other.json('pages', { title: 'Other page', slug: 'other-page', content: { blocks: [], style: {} } })
+  await guest.json('login', { email: 'other-login@example.org', password: account.password })
+  const me = await guest.json('me')
+  assert.equal(me.user.email, 'other-login@example.org')
+  assert.equal(me.user.guest, undefined)
+  assert.deepEqual(
+    me.pages.map((page) => page.slug),
+    ['other-page'],
+  )
+})
+
+test('launch setting signs out an existing guest session', async () => {
+  const guest = client()
+  await guest.json('demo', {})
+  assert.equal((await guest.json('me')).user.guest, true)
+  process.env.BLOOM_REQUIRE_ACCOUNT = '1'
+  try {
+    const me = await guest.json('me')
+    assert.equal(me.user, null)
+    assert.equal(me.guestDisabled, true)
+    assert.deepEqual(me.pages, [])
+    await guest.json('pages', { title: 'Nope', slug: 'launch-nope', content: { blocks: [], style: {} } }, 401)
+    const member = client()
+    await member.json('signup', { name: 'Member', email: 'launch-member@example.org', password: account.password })
+    assert.equal((await member.json('me')).user.email, 'launch-member@example.org')
+    await member.json('pages', { title: 'Mine', slug: 'launch-mine', content: { blocks: [], style: {} } })
+  } finally {
+    delete process.env.BLOOM_REQUIRE_ACCOUNT
+  }
 })
 
 test('guest restore puts the original starter pages back', async () => {
@@ -422,6 +465,45 @@ test('page groups share a design and keep each person on their own page', async 
   const kept = after.pages.find((page) => page.id === miaPage.id)
   assert.equal(kept.groupId, undefined)
   assert.equal((await visitor.json(`public/${miaPage.slug}`)).title, 'Mia Chen')
+})
+
+test('a group photo fills the profile image and leaves the cover alone', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Portraits' })
+  const content = structuredClone(group.content)
+  const template = content.blocks.find((block) => block.type === 'profile')
+  template.shape = 'none'
+  template.image = '/gallery/lake.webp'
+  template.imageCrop = { x: 10, y: 20, zoom: 180 }
+  template.withCover = true
+  template.cover = '/gallery/sea.webp'
+  template.coverCrop = { x: 1, y: 2, zoom: 110 }
+  await owner.json(`groups/${group.id}`, { content })
+  const added = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: { name: 'Mia Chen', photo: '/gallery/mia.webp' },
+  })
+  const profile = (page) => page.content.blocks.find((block) => block.type === 'profile')
+  const block = profile(added.pages[0])
+  assert.equal(block.image, '/gallery/mia.webp')
+  assert.equal(block.imageCrop, undefined)
+  assert.equal(block.shape, 'circle')
+  assert.equal(block.cover, '/gallery/sea.webp')
+  assert.deepEqual(block.coverCrop, { x: 1, y: 2, zoom: 110 })
+  const page = added.pages[0]
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: page.id,
+    person: { name: 'Mia Chen', photo: '/gallery/noah.webp' },
+  })
+  const live = await visitor.json(`public/${page.slug}`)
+  const shown = live.content.blocks.find((item) => item.type === 'profile')
+  assert.equal(shown.image, '/gallery/noah.webp')
+  assert.equal(shown.imageCrop, undefined)
+  assert.equal(shown.shape, 'circle')
+  assert.equal(shown.cover, '/gallery/sea.webp')
 })
 
 test('a spreadsheet import creates one page per person', async () => {
