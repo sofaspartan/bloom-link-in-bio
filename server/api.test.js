@@ -448,15 +448,16 @@ test('page groups share a design and keep each person on their own page', async 
   for (const page of saved.pages) assert.equal(page.content.style.bg, '#123456')
   const miaSaved = saved.pages.find((page) => page.id === miaPage.id)
   assert.equal(socials(miaSaved).items[0].url, 'https://instagram.com/mia')
-  await owner.json(`pages/${miaPage.id}`, { action: 'publish' })
   const published = await visitor.json(`public/${miaPage.slug}`)
   assert.equal(published.content.style.bg, '#123456')
   assert.equal(profile(published).description, 'Designer · Brooklyn')
   next.style = { ...next.style, bg: '#abcdef' }
   await owner.json(`groups/${group.id}`, { content: next })
-  assert.equal((await visitor.json(`public/${miaPage.slug}`)).content.style.bg, '#123456')
+  const republished = await visitor.json(`public/${miaPage.slug}`)
+  assert.equal(republished.content.style.bg, '#abcdef')
+  assert.equal(profile(republished).description, 'Designer · Brooklyn')
   const live = (await owner.json('me')).pages.find((page) => page.id === miaPage.id)
-  assert.equal(live.unpublishedChanges, true)
+  assert.equal(live.unpublishedChanges, false)
   await owner.json(`groups/${group.id}`, { action: 'remove', pageId: jay.pages[0].id })
   assert.equal((await owner.json('me')).pages.some((page) => page.id === jay.pages[0].id), false)
   await owner.json(`groups/${group.id}`, { action: 'delete' })
@@ -548,6 +549,41 @@ test('group contact details become a clickable contact block', async () => {
   assert.equal(shown.mobile, '')
   await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Mail', email: 'not-an-email' } }, 400)
   await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Phone', work: 'call me' } }, 400)
+})
+
+test('deleting a block from the group design removes it from each live page', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Studio' })
+  const added = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: { name: 'Ada West', role: 'Designer', location: 'Brooklyn', email: 'ada@example.com' },
+  })
+  const page = added.pages[0]
+  const before = await visitor.json(`public/${page.slug}`)
+  assert.equal(before.content.blocks.some((block) => block.type === 'experience'), true)
+  assert.equal(before.content.blocks.some((block) => block.type === 'text'), true)
+  const next = structuredClone(added.group.content)
+  next.blocks = next.blocks.filter((block) => block.type !== 'experience' && block.type !== 'text')
+  const saved = await owner.json(`groups/${group.id}`, { content: next })
+  const member = saved.pages.find((item) => item.id === page.id)
+  assert.equal(member.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
+  assert.equal(member.unpublishedChanges, false)
+  const live = await visitor.json(`public/${page.slug}`)
+  assert.equal(live.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
+  const profile = live.content.blocks.find((block) => block.type === 'profile')
+  assert.equal(profile.title, 'Ada West')
+  assert.equal(profile.description, 'Designer · Brooklyn')
+  assert.equal(live.content.blocks.find((block) => block.type === 'contact').email, 'ada@example.com')
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: page.id,
+    person: { name: 'Ada West', role: 'Lead', location: 'Brooklyn', email: 'ada@example.com' },
+  })
+  const after = await visitor.json(`public/${page.slug}`)
+  assert.equal(after.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
+  assert.equal(after.content.blocks.find((block) => block.type === 'profile').description, 'Lead · Brooklyn')
 })
 
 test('a spreadsheet import creates one page per person', async () => {
