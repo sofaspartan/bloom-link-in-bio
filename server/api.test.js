@@ -584,6 +584,11 @@ test('deleting a block from the group design removes it from each live page', as
   const after = await visitor.json(`public/${page.slug}`)
   assert.equal(after.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
   assert.equal(after.content.blocks.find((block) => block.type === 'profile').description, 'Lead · Brooklyn')
+  const again = await owner.json(`groups/${group.id}`, { content: next })
+  assert.equal(again.pages.length, 1)
+  assert.equal(again.pages[0].content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
+  const republished = await visitor.json(`public/${page.slug}`)
+  assert.equal(republished.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
 })
 
 test('a spreadsheet import creates one page per person', async () => {

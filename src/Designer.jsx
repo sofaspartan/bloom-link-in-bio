@@ -1280,7 +1280,11 @@ function Toolbar({ draft, visit, publish, preview, share, layout }) {
         </button>
       )}
       {layout ? (
-        <button className="btn primary" onClick={() => visit('group')} disabled={busy}>
+        <button
+          className="btn primary"
+          onClick={() => flush({}).then((ok) => ok && visit('group'))}
+          disabled={busy}
+        >
           Done
         </button>
       ) : (

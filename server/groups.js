@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { templates } from '../src/samples.js'
 import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, socialIcon } from '../src/sheet.js'
@@ -435,6 +434,6 @@ export async function editGroup(record, groupId, body) {
   }
   const name = (input.name || input.title || group.name).trim() || group.name
   const saved = await changeGroup(group.id, (current) => ({ ...current, name, content }))
-  const pages = input.content && !isDeepStrictEqual(input.content, group.content) ? await fanOut(owner, saved) : []
+  const pages = input.content ? await fanOut(owner, saved) : []
   return { group: presentGroup(saved), pages }
 }
