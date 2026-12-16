@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { COLUMN_IDS, DEFAULT_COLUMNS, blockFlags, columnsForPeople, normalizeColumns, reconcileColumns, syncBlocks } from '../src/columns.js'
 import { templates } from '../src/samples.js'
 import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, socialIcon } from '../src/sheet.js'
 import { read, write, remove } from './store.js'
@@ -40,6 +41,7 @@ const groupUpdate = z.strictObject({
   pageId: id.optional(),
   person: person.optional(),
   people: z.array(person).max(40).optional(),
+  columns: z.array(z.string().trim().min(1).max(40)).max(COLUMN_IDS.length).optional(),
 })
 
 const groupsKey = (owner) => `groups-${owner}`
@@ -126,9 +128,17 @@ export function shareContact(content, needed) {
 
 // Name, role, location, photo, contact details, social links, and the first link are the person's own.
 // Every other block and the page style come from the shared design.
-export function applyFields(template, fields) {
+export function applyFields(template, fields, columns) {
   const content = structuredClone(template)
-  for (const block of content.blocks ?? []) {
+  const allow = blockFlags(columns)
+  const blocks = (content.blocks ?? []).filter((block) => {
+    if (block.type === 'socials') return allow.socials
+    if (block.type === 'contact') return allow.contact
+    if (block.type === 'link') return allow.link
+    return true
+  })
+  content.blocks = blocks
+  for (const block of blocks) {
     if (block.type !== 'profile') continue
     if (fields.name) block.title = fields.name
     const detail = [fields.role, fields.location].filter(Boolean).join(' · ')
@@ -139,38 +149,42 @@ export function applyFields(template, fields) {
       if (block.shape === 'none') block.shape = 'circle'
     }
   }
-  const blocks = content.blocks ?? []
-  content.blocks = blocks
-  const socials = fields.socials ?? []
-  let socialBlock = blocks.find((block) => block.type === 'socials')
-  if (socials.length) {
-    if (!socialBlock) {
-      socialBlock = { type: 'socials', id: 'socials-member', items: [] }
+  if (allow.socials) {
+    const socials = fields.socials ?? []
+    let socialBlock = blocks.find((block) => block.type === 'socials')
+    if (socials.length) {
+      if (!socialBlock) {
+        socialBlock = { type: 'socials', id: 'socials-member', items: [] }
+        const profileAt = blocks.findIndex((block) => block.type === 'profile')
+        blocks.splice(Math.max(0, profileAt + 1), 0, socialBlock)
+      }
+      socialBlock.items = socials.map(({ icon, url }) => ({ icon, url }))
+    } else if (socialBlock) socialBlock.items = []
+  }
+  if (allow.contact) {
+    let contact = blocks.find((block) => block.type === 'contact')
+    if (!contact && hasContact(fields)) {
+      contact = { type: 'contact', id: 'contact-member', title: 'Contact', layout: 'list', email: '', work: '', mobile: '' }
+      const socialAt = blocks.findIndex((block) => block.type === 'socials')
       const profileAt = blocks.findIndex((block) => block.type === 'profile')
-      blocks.splice(Math.max(0, profileAt + 1), 0, socialBlock)
+      blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
     }
-    socialBlock.items = socials.map(({ icon, url }) => ({ icon, url }))
-  } else if (socialBlock) socialBlock.items = []
-  let contact = blocks.find((block) => block.type === 'contact')
-  if (!contact && hasContact(fields)) {
-    contact = { type: 'contact', id: 'contact-member', title: 'Contact', layout: 'list', email: '', work: '', mobile: '' }
-    const socialAt = blocks.findIndex((block) => block.type === 'socials')
-    const profileAt = blocks.findIndex((block) => block.type === 'profile')
-    blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
-  }
-  if (contact) {
-    contact.email = fields.email || ''
-    contact.work = fields.work || ''
-    contact.mobile = fields.mobile || ''
-  }
-  let link = blocks.find((block) => block.type === 'link')
-  if (fields.linkTitle || fields.link) {
-    if (!link) {
-      link = { type: 'link', id: 'link-member', title: '', url: '', icon: 'Globe' }
-      blocks.push(link)
+    if (contact) {
+      contact.email = fields.email || ''
+      contact.work = fields.work || ''
+      contact.mobile = fields.mobile || ''
     }
-    if (fields.linkTitle) link.title = fields.linkTitle
-    if (fields.link) link.url = fields.link
+  }
+  if (allow.link) {
+    let link = blocks.find((block) => block.type === 'link')
+    if (fields.linkTitle || fields.link) {
+      if (!link) {
+        link = { type: 'link', id: 'link-member', title: '', url: '', icon: 'Globe' }
+        blocks.push(link)
+      }
+      if (fields.linkTitle) link.title = fields.linkTitle
+      if (fields.link) link.url = fields.link
+    }
   }
   return content
 }
@@ -198,6 +212,7 @@ function presentGroup(group) {
     id: group.id,
     name: group.name,
     content: group.content,
+    columns: group.columns ?? null,
     updated: group.updated,
     members: group.members ?? [],
   }
@@ -208,7 +223,7 @@ async function draftMember(group, fields, taken) {
   while (taken.has(slug)) slug = `${slug.slice(0, 74)}-${randomUUID().slice(0, 5)}`
   taken.add(slug)
   const id = randomUUID()
-  const content = applyFields(group.content, fields)
+  const content = applyFields(group.content, fields, group.columns)
   return {
     id,
     title: fields.name,
@@ -279,7 +294,7 @@ async function fanOut(owner, group) {
       const page = await readPage(pageId)
       if (!page || page.owner !== owner || page.groupId !== group.id) break
       const fields = page.fields ?? {}
-      const next = applyFields(group.content, fields)
+      const next = applyFields(group.content, fields, group.columns)
       page.content = next
       if (page.live) {
         page.published = structuredClone(next)
@@ -324,7 +339,8 @@ export async function editGroup(record, groupId, body) {
       id: randomUUID(),
       owner,
       name: input.name,
-      content: structuredClone(templates.cv),
+      columns: DEFAULT_COLUMNS,
+      content: syncBlocks(structuredClone(templates.cv), DEFAULT_COLUMNS),
       members: [],
       updated: Date.now(),
     }
@@ -354,15 +370,19 @@ export async function editGroup(record, groupId, body) {
     check(input.people?.length, 400, 'Add at least one person.')
     const taken = new Set()
     const people = input.people.map((raw) => cleanPerson(raw))
-    const shared = shareContact(group.content, people.some(hasContact))
-    const drafting = shared === group.content ? group : { ...group, content: shared }
+    const columns = columnsForPeople(group.columns, people)
+    const shared = Array.isArray(columns)
+      ? syncBlocks(group.content, columns)
+      : shareContact(group.content, people.some(hasContact))
+    const drafting = shared === group.content ? group : { ...group, content: shared, ...(columns ? { columns } : {}) }
     const drafts = []
     for (const fields of people) drafts.push(await draftMember(drafting, fields, taken))
     await addPages(owner, drafts)
     try {
       const saved = await changeGroup(group.id, (current) => ({
         ...current,
-        content: shareContact(current.content, people.some(hasContact)),
+        content: shared,
+        ...(columns ? { columns } : {}),
         members: [...(current.members ?? []), ...drafts.map((page) => page.id)],
       }))
       const pages = []
@@ -377,14 +397,14 @@ export async function editGroup(record, groupId, body) {
   if (input.action === 'add' || input.action === 'update') {
     check(input.person, 400, 'Enter a name.')
     const fields = cleanPerson(input.person)
-    const shared = shareContact(group.content, hasContact(fields))
+    const shared = Array.isArray(group.columns) ? group.content : shareContact(group.content, hasContact(fields))
     if (input.action === 'add') {
       const page = await draftMember(shared === group.content ? group : { ...group, content: shared }, fields, new Set())
       await addPages(owner, [page])
       try {
         await changeGroup(group.id, (current) => ({
           ...current,
-          content: shareContact(current.content, hasContact(fields)),
+          content: shared,
           members: [...(current.members ?? []), page.id],
         }))
       } catch (error) {
@@ -395,7 +415,7 @@ export async function editGroup(record, groupId, body) {
     }
     check(input.pageId, 400, 'Page not found.')
     const page = await memberPage(owner, group, input.pageId)
-    const next = applyFields(shared, fields)
+    const next = applyFields(shared, fields, group.columns)
     page.title = fields.name
     page.fields = fields
     page.content = next
@@ -410,7 +430,7 @@ export async function editGroup(record, groupId, body) {
         ? group
         : await changeGroup(group.id, (current) => ({
             ...current,
-            content: shareContact(current.content, true),
+            content: shared,
           }))
     return { group: presentGroup(savedGroup), pages: [await shown(owner, savedPage)] }
   }
@@ -427,13 +447,26 @@ export async function editGroup(record, groupId, body) {
   }
 
   let content = group.content
+  let columns = group.columns ?? null
   if (input.content) {
     validateContent(input.content)
     check(Array.isArray(input.content.blocks), 400, 'Page needs a list of blocks.')
     content = input.content
+    if (Array.isArray(columns)) columns = reconcileColumns(columns, content)
+  }
+  if (input.columns) {
+    const unknown = input.columns.filter((id) => !COLUMN_IDS.includes(id))
+    check(unknown.length === 0, 400, 'Choose a column from the list.')
+    columns = normalizeColumns(input.columns)
+    content = syncBlocks(content, columns)
   }
   const name = (input.name || input.title || group.name).trim() || group.name
-  const saved = await changeGroup(group.id, (current) => ({ ...current, name, content }))
-  const pages = input.content ? await fanOut(owner, saved) : []
+  const saved = await changeGroup(group.id, (current) => ({
+    ...current,
+    name,
+    content,
+    ...(Array.isArray(columns) ? { columns } : {}),
+  }))
+  const pages = input.content || input.columns ? await fanOut(owner, saved) : []
   return { group: presentGroup(saved), pages }
 }

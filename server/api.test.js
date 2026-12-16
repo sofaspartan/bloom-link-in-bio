@@ -371,8 +371,12 @@ test('page groups share a design and keep each person on their own page', async 
   const owner = client()
   const visitor = client()
   await owner.json('demo', {})
-  const { group } = await owner.json('groups', { name: 'Design team' })
+  let { group } = await owner.json('groups', { name: 'Design team' })
   assert.equal(group.name, 'Design team')
+  const widened = await owner.json(`groups/${group.id}`, {
+    columns: ['name', 'role', 'location', 'email', 'work', 'mobile', 'photo', 'socials', 'linkTitle', 'link'],
+  })
+  group = widened.group
   const mia = await owner.json(`groups/${group.id}`, {
     action: 'add',
     person: {
@@ -589,6 +593,37 @@ test('deleting a block from the group design removes it from each live page', as
   assert.equal(again.pages[0].content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
   const republished = await visitor.json(`public/${page.slug}`)
   assert.equal(republished.content.blocks.some((block) => block.type === 'experience' || block.type === 'text'), false)
+})
+
+test('sheet columns add and remove the matching block on each live page', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Columns' })
+  assert.deepEqual(group.columns, ['name', 'role', 'location', 'email', 'work', 'mobile', 'photo'])
+  assert.equal(group.content.blocks.some((block) => block.type === 'socials' || block.type === 'link'), false)
+  assert.equal(group.content.blocks.some((block) => block.type === 'contact'), true)
+  const added = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: { name: 'Nia Cole', email: 'nia@example.com' },
+  })
+  const page = added.pages[0]
+  assert.equal((await visitor.json(`public/${page.slug}`)).content.blocks.some((block) => block.type === 'socials'), false)
+  const withSocials = await owner.json(`groups/${group.id}`, { columns: [...group.columns, 'socials'] })
+  assert.equal(withSocials.group.content.blocks.some((block) => block.type === 'socials'), true)
+  const live = await visitor.json(`public/${page.slug}`)
+  assert.equal(live.content.blocks.some((block) => block.type === 'socials'), true)
+  assert.equal(live.content.blocks.find((block) => block.type === 'contact').email, 'nia@example.com')
+  const dropped = await owner.json(`groups/${group.id}`, { columns: group.columns })
+  assert.equal(dropped.group.content.blocks.some((block) => block.type === 'socials'), false)
+  assert.equal((await visitor.json(`public/${page.slug}`)).content.blocks.some((block) => block.type === 'socials'), false)
+  const designed = structuredClone(dropped.group.content)
+  designed.blocks.push({ type: 'link', id: 'link-extra', title: 'Site', url: 'https://example.com', icon: 'Globe' })
+  const fromDesign = await owner.json(`groups/${group.id}`, { content: designed })
+  assert.equal(fromDesign.group.columns.includes('link'), true)
+  assert.equal(fromDesign.group.columns.includes('linkTitle'), true)
+  assert.equal((await visitor.json(`public/${page.slug}`)).content.blocks.some((block) => block.type === 'link'), true)
+  await owner.json(`groups/${group.id}`, { columns: ['nope'] }, 400)
 })
 
 test('a spreadsheet import creates one page per person', async () => {
