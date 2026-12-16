@@ -362,6 +362,40 @@ test('page groups share a design and keep each person on their own page', async 
     { icon: 'Mail', url: 'mailto:mia@example.com' },
   ])
   assert.deepEqual(socials(jay.pages[0]).items, [])
+  assert.equal(miaPage.live, true)
+  assert.equal(miaPage.codes.length, 1)
+  assert.equal((await visitor.json(`public/${miaPage.slug}`)).title, 'Mia Chen')
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: miaPage.id,
+    person: {
+      name: 'Mia Chen',
+      role: 'Lead',
+      location: 'Brooklyn',
+      linkTitle: 'Portfolio',
+      link: 'https://example.com/mia',
+      socials: [
+        { icon: 'Instagram', url: 'https://instagram.com/mia' },
+        { icon: 'email', url: 'mia@example.com' },
+      ],
+    },
+  })
+  assert.equal(profile(await visitor.json(`public/${miaPage.slug}`)).description, 'Lead · Brooklyn')
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: miaPage.id,
+    person: {
+      name: 'Mia Chen',
+      role: 'Designer',
+      location: 'Brooklyn',
+      linkTitle: 'Portfolio',
+      link: 'https://example.com/mia',
+      socials: [
+        { icon: 'Instagram', url: 'https://instagram.com/mia' },
+        { icon: 'email', url: 'mia@example.com' },
+      ],
+    },
+  })
   assert.equal(miaPage.content.style.bg, jay.pages[0].content.style.bg)
   await owner.json(`pages/${miaPage.id}`, { content: { blocks: [] } }, 409)
   const next = structuredClone(group.content)
@@ -420,6 +454,7 @@ test('a spreadsheet import creates one page per person', async () => {
   assert.equal(ada.content.blocks.find((block) => block.type === 'socials').items[0].url, 'https://instagram.com/ada')
   assert.equal(ada.content.blocks.find((block) => block.type === 'link').url, 'https://ada.example')
   assert.equal(result.pages[1].content.blocks.find((block) => block.type === 'profile').image, 'https://images.example/ben.jpg')
+  assert.equal(result.pages.every((page) => page.live), true)
   assert.notEqual(result.pages[2].slug, result.pages[3].slug)
   await owner.json(`groups/${group.id}`, { action: 'import', people: [] }, 400)
   await owner.json(

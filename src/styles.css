@@ -340,14 +340,50 @@ h2 {
 .group-note {
   margin: -8px 0 22px;
 }
+.group-page {
+  min-width: 0;
+  max-width: 100%;
+}
+.group-page .headline {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
 .group-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   background: #fff;
+  border: 1px solid #c5c8d4;
   border-radius: 16px;
   box-shadow: 0 1px 3px #18112f08;
 }
+.group-table-wrap::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+.sheet-bar {
+  position: relative;
+  height: 12px;
+  margin: 8px 2px 0;
+  background: #e4e6ee;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: none;
+}
+.sheet-bar span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: #8e93a3;
+  border-radius: 999px;
+}
 .group-table {
   width: 100%;
+  min-width: 920px;
   border-collapse: collapse;
   font-size: 14.5px;
 }
@@ -355,23 +391,31 @@ h2 {
 .group-table td {
   text-align: left;
   padding: 12px 14px;
-  border-bottom: 1px solid #eceef2;
+  border: 1px solid #c5c8d4;
   white-space: nowrap;
   vertical-align: middle;
 }
-.group-table td:has(.sheet-input, .photo-cell, .social-pills, .row-actions) {
+.group-table td:has(.sheet-input, .photo-cell, .social-pills) {
   padding: 0;
 }
 .group-table th {
   font-size: 12.5px;
   font-weight: 620;
   color: #656773;
+  background: #f3f5f8;
 }
-.row-actions {
-  display: flex;
-  gap: 2px;
-  justify-content: flex-end;
-  padding: 4px 8px 4px 0;
+.group-table .row-menu {
+  width: 48px;
+  padding: 0;
+  text-align: center;
+}
+.menu-panel.row-menu {
+  z-index: 30;
+  max-width: min(320px, calc(100vw - 16px));
+}
+.menu-panel.row-menu button:first-child {
+  white-space: normal;
+  word-break: break-all;
 }
 .sheet-hint {
   margin: -10px 0 14px;
@@ -389,7 +433,7 @@ h2 {
 .sheet-input {
   display: block;
   width: 100%;
-  min-width: 128px;
+  min-width: 0;
   border: 0;
   background: transparent;
   padding: 12px 14px;
@@ -401,7 +445,7 @@ h2 {
 .photo-cell {
   display: flex;
   align-items: center;
-  min-width: 196px;
+  min-width: 0;
 }
 .photo-cell img {
   width: 32px;
@@ -411,14 +455,14 @@ h2 {
   object-fit: cover;
 }
 .photo-cell .sheet-input {
-  min-width: 112px;
+  min-width: 0;
   flex: 1;
 }
 .social-pills {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 112px;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 14px;
   color: #4c4e5c;
