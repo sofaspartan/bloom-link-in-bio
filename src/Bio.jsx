@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, FileText, Image, Phone, Play, Rss, Share2 } from 'lucide-react'
 import { defaults } from './samples'
-import { contactHref, normalizeEmail, normalizePhone } from './sheet'
+import { buttonHref, contactItems, itemDisplay, itemHref, itemKind, itemValue } from './contact'
 import { PhotoFrame } from './PhotoFrame'
 import { arrows, iconMap } from './icons'
 import '@fontsource-variable/lora'
@@ -33,10 +33,12 @@ const asset = (v) => {
 }
 const coverPhoto = (block) => block?.type === 'profile' && block.withCover && asset(block.cover)
 
-function ButtonArrow({ block }) {
-  if (block.showArrow === false) return <span />
+function ButtonArrow({ block, arrow, showArrow }) {
+  const own = showArrow != null || arrow
+  if (own ? showArrow === false : block.showArrow === false) return <span />
+  const name = own ? arrow : block.arrow
   const fallback = block.type === 'file' ? 'Download' : 'ArrowUpRight'
-  return <BioIcon name={Object.hasOwn(arrows, str(block.arrow)) ? block.arrow : fallback} size="1.2em" />
+  return <BioIcon name={Object.hasOwn(arrows, str(name)) ? name : fallback} size="1.2em" />
 }
 function href(v) {
   if (asset(v)) return v
@@ -134,14 +136,14 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
         </section>
       )
     case 'contact': {
-      const rows = [
-        ['email', 'Email', 'Mail', str(b.email)],
-        ['work', 'Work', 'Phone', str(b.work)],
-        ['mobile', 'Mobile', 'Smartphone', str(b.mobile)],
-      ]
-        .map(([key, label, icon, value]) => {
-          const clean = key === 'email' ? normalizeEmail(value) : normalizePhone(value)
-          return clean ? [key, label, icon, clean] : null
+      const rows = contactItems(b)
+        .map((item, index) => {
+          const value = itemValue(item)
+          const display = itemDisplay(item, value)
+          const href = itemHref(item, value)
+          const kind = itemKind(item)
+          const visible = editing || (kind === 'other' ? !!display : !!href)
+          return visible ? { item, index, display, href, kind } : null
         })
         .filter(Boolean)
       if (!rows.length) {
@@ -154,36 +156,45 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
       const buttons = b.layout === 'buttons'
       return (
         <section className="bio-contact" data-layout={buttons ? 'buttons' : 'list'}>
-          {title && <h2>{title}</h2>}
-          {rows.map(([key, label, icon, value]) =>
-            buttons ? (
+          {b.showTitle !== false && title && <h2>{title}</h2>}
+          {rows.map(({ item, index, display, href, kind }) => {
+            const label = str(item.label) || 'Contact'
+            const icon = str(item.icon) || 'Mail'
+            const key = str(item.id) || index
+            const buttonText =
+              kind === 'email' || kind === 'phone'
+                ? display || label
+                : href
+                  ? label || display || 'Contact'
+                  : display || label
+            return buttons ? (
               <Anchor
                 key={key}
                 className="bio-link"
                 data-block={`${str(b.id)}:${key}`}
-                aria-label={`${label}: ${value}`}
-                url={contactHref(key, value)}
+                aria-label={`${label}: ${display || label}`}
+                url={href}
               >
                 <BioIcon name={icon} />
-                <span>{value}</span>
-                <ButtonArrow block={b} />
+                <span>{buttonText}</span>
+                <ButtonArrow block={b} arrow={item.arrow} showArrow={item.showArrow} />
               </Anchor>
             ) : (
               <Anchor
                 key={key}
                 className="bio-contact-row"
                 data-block={`${str(b.id)}:${key}`}
-                aria-label={`${label}: ${value}`}
-                url={contactHref(key, value)}
+                aria-label={`${label}: ${display || label}`}
+                url={href}
               >
                 <BioIcon name={icon} size="1.15em" />
                 <span>
                   <small>{label}</small>
-                  {value}
+                  {display || (editing ? 'Add details' : '')}
                 </span>
               </Anchor>
-            ),
-          )}
+            )
+          })}
         </section>
       )
     }
@@ -205,9 +216,16 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
         </div>
       )
     case 'link':
-    case 'file':
+    case 'file': {
+      const action = b.type === 'link' ? str(b.action) || 'url' : 'url'
+      const dest = b.type === 'file' ? url : buttonHref(action, url)
+      const label =
+        title ||
+        (action === 'email' || action === 'phone' ? itemDisplay({ kind: action }, url) : '') ||
+        url ||
+        'Link'
       return (
-        <Anchor className="bio-link" url={url} download={b.type === 'file' || undefined}>
+        <Anchor className="bio-link" url={dest} download={b.type === 'file' || undefined}>
           {image ? (
             <img alt="" src={image} />
           ) : b.type === 'file' ? (
@@ -217,10 +235,11 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
           ) : (
             <span />
           )}
-          <span>{title || url || 'Link'}</span>
+          <span>{label}</span>
           <ButtonArrow block={b} />
         </Anchor>
       )
+    }
     case 'image':
       return image ? (
         <Anchor url={url}>

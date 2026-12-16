@@ -553,6 +553,41 @@ test('group contact details become a clickable contact block', async () => {
   assert.equal(shown.mobile, '')
   await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Mail', email: 'not-an-email' } }, 400)
   await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Phone', work: 'call me' } }, 400)
+  const shaped = structuredClone(designed.group.content)
+  const template = shaped.blocks.find((item) => item.type === 'contact')
+  template.showTitle = false
+  template.align = 'right'
+  template.items = [
+    { id: 'email', kind: 'email', label: 'Studio', icon: 'Mail', value: '', arrow: 'Send', showArrow: true },
+    { id: 'site', kind: 'link', label: 'Site', icon: 'Globe', value: 'https://example.com', arrow: 'ArrowRight', showArrow: true },
+  ]
+  const custom = await owner.json(`groups/${group.id}`, { content: shaped })
+  const customContact = contact(custom.pages.find((page) => page.id === added.pages[0].id))
+  assert.equal(customContact.showTitle, false)
+  assert.equal(customContact.align, 'right')
+  assert.equal(customContact.email, 'ada@example.com')
+  assert.equal(customContact.work, '(202) 555-0100')
+  assert.deepEqual(
+    customContact.items.map((item) => [item.id, item.value, item.label]),
+    [
+      ['email', 'ada@example.com', 'Studio'],
+      ['site', 'https://example.com', 'Site'],
+    ],
+  )
+  assert.equal(customContact.items[0].arrow, 'Send')
+  const seen = await visitor.json(`public/${added.pages[0].slug}`)
+  const published = seen.content.blocks.find((item) => item.type === 'contact')
+  assert.equal(published.items.some((item) => item.id === 'work' || item.id === 'mobile'), false)
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: added.pages[0].id,
+    person: { name: 'Ada West', email: 'ada@example.com', work: '(202) 555-0100', mobile: '2025550199' },
+  })
+  const kept = await visitor.json(`public/${added.pages[0].slug}`)
+  const still = kept.content.blocks.find((item) => item.type === 'contact')
+  assert.equal(still.items.some((item) => item.id === 'work' || item.id === 'mobile'), false)
+  assert.equal(still.items.find((item) => item.id === 'email').value, 'ada@example.com')
+  assert.equal(still.items.find((item) => item.id === 'site').value, 'https://example.com')
 })
 
 test('deleting a block from the group design removes it from each live page', async () => {
