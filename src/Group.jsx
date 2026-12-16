@@ -20,6 +20,7 @@ import {
 import { api, copy, go, publicURL } from './api'
 import { BioIcon } from './Bio'
 import { iconLabel } from './icons'
+import { COLUMN_IDS, SHEET_COLUMNS, normalizeColumns } from './columns'
 import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, parseDelimited, rowsToPeople, socialIcon, socialIcons, templateCsv } from './sheet'
 import { Alert, Modal } from './ui'
 
@@ -162,6 +163,85 @@ function RowMenu({ page, label, notify, onToggle, onRemove }) {
               >
                 <Icon size={17} />
                 {text}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+function ColumnMenu({ columns, onAdd }) {
+  const [open, setOpen] = useState(false)
+  const button = useRef(null)
+  const panel = useRef(null)
+  const [box, setBox] = useState(null)
+  const available = SHEET_COLUMNS.filter((column) => !columns.includes(column.id))
+  useLayoutEffect(() => {
+    if (!open || !button.current) return
+    const rect = button.current.getBoundingClientRect()
+    const height = panel.current?.offsetHeight ?? 280
+    const below = rect.bottom + 6
+    const top = below + height > innerHeight - 8 ? Math.max(8, rect.top - height - 6) : below
+    setBox({ top, right: Math.max(8, innerWidth - rect.right) })
+  }, [open, available.length])
+  useEffect(() => {
+    if (!open) return
+    function outside(event) {
+      if (button.current?.contains(event.target) || panel.current?.contains(event.target)) return
+      setOpen(false)
+    }
+    function escape(event) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        button.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="icon-btn"
+        aria-label="Add column"
+        title="Add column"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={!available.length}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <Plus size={16} />
+      </button>
+      {open &&
+        available.length > 0 &&
+        createPortal(
+          <div
+            ref={panel}
+            className="menu-panel right row-menu"
+            role="menu"
+            aria-label="Add column"
+            style={{ position: 'fixed', top: box?.top ?? -9999, right: box?.right ?? 8 }}
+          >
+            {available.map((column) => (
+              <button
+                key={column.id}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false)
+                  button.current?.focus()
+                  onAdd(column.id)
+                }}
+              >
+                {column.label}
               </button>
             ))}
           </div>,
@@ -378,6 +458,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [socialFor, setSocialFor] = useState(null)
+  const [composing, setComposing] = useState(false)
   const freshRef = useRef(fresh)
   const draftsRef = useRef(drafts)
   const createdRef = useRef(null)
@@ -388,6 +469,9 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
   const newName = useRef(null)
   freshRef.current = fresh
   draftsRef.current = drafts
+  useEffect(() => {
+    if (composing) newName.current?.focus()
+  }, [composing])
   const members = orderedMembers(group, pages, draftPageId)
   for (const page of pages) {
     if (page.groupId !== group.id || lastFields.current.has(page.id)) continue
@@ -425,6 +509,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
     const blank = emptyPerson()
     freshRef.current = blank
     setFresh(blank)
+    setComposing(false)
   }
 
   function clearDraft(pageId) {
@@ -443,6 +528,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
           const payload = personPayload(fields)
           if (!payload.name) {
             if (reset && hasDetails(fields)) setError('Enter a name to add this person.')
+            else if (reset) finishNew()
             return false
           }
           const mark = signature(fields)
@@ -649,151 +735,111 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
     return drafts[page.id] ?? personFrom(page)
   }
 
+  const columnIds = Array.isArray(group.columns) ? normalizeColumns(group.columns) : COLUMN_IDS
+  const columns = SHEET_COLUMNS.filter((column) => columnIds.includes(column.id))
+
+  async function changeColumns(next) {
+    setError('')
+    try {
+      apply(await api('/groups/' + group.id, { columns: next }))
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
   function renderRow(page, fields, isNew) {
     const label = fields.name || 'new person'
+    const write = (key, value) => (page ? edit(page, { ...fields, [key]: value }) : editFresh({ ...fields, [key]: value }))
+    const input = (key, props = {}) => (
+      <input
+        className="sheet-input"
+        data-col={key}
+        value={fields[key]}
+        onChange={(event) => write(key, event.target.value)}
+        {...props}
+      />
+    )
+    const cells = {
+      name: input('name', {
+        ref: isNew ? newName : undefined,
+        id: isNew ? 'new-person-name' : undefined,
+        'aria-label': `Name for ${label}`,
+        placeholder: isNew ? 'New person' : '',
+      }),
+      role: input('role', { 'aria-label': `Role for ${label}` }),
+      location: input('location', { 'aria-label': `Location for ${label}` }),
+      email: input('email', {
+        type: 'email',
+        'aria-label': `Email for ${label}`,
+        placeholder: isNew ? 'name@example.com' : '',
+        spellCheck: false,
+      }),
+      work: input('work', {
+        type: 'tel',
+        'aria-label': `Work phone for ${label}`,
+        placeholder: isNew ? '(202) 555-0100' : '',
+        spellCheck: false,
+      }),
+      mobile: input('mobile', {
+        type: 'tel',
+        'aria-label': `Mobile phone for ${label}`,
+        placeholder: isNew ? '(202) 555-0199' : '',
+        spellCheck: false,
+      }),
+      photo: (
+        <div className="photo-cell">
+          {/^(https:\/\/|\/)/.test(fields.photo) && <img src={fields.photo} alt="" />}
+          {input('photo', {
+            'aria-label': `Photo for ${label}`,
+            placeholder: isNew ? 'https://' : '',
+            spellCheck: false,
+          })}
+          <button type="button" className="icon-btn" aria-label={`Choose photo for ${label}`} onClick={() => choosePhoto(page)}>
+            <ImagePlus size={16} />
+          </button>
+          {fields.photo && (
+            <button type="button" className="icon-btn" aria-label={`Remove photo for ${label}`} onClick={() => write('photo', '')}>
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      ),
+      socials: (
+        <button
+          type="button"
+          className="social-pills"
+          data-col="socials"
+          aria-label={`Social links for ${label}`}
+          aria-expanded={socialFor === (page?.id || 'new')}
+          ref={(node) => {
+            const key = page?.id || 'new'
+            if (node) anchors.current.set(key, node)
+            else anchors.current.delete(key)
+          }}
+          onClick={() => setSocialFor((current) => (current === (page?.id || 'new') ? null : page?.id || 'new'))}
+        >
+          {fields.socials.length ? (
+            fields.socials.map((item) => <BioIcon key={item.icon + item.url} name={item.icon} size={16} />)
+          ) : (
+            <span className="cell-placeholder">Add</span>
+          )}
+        </button>
+      ),
+      linkTitle: input('linkTitle', {
+        'aria-label': `Link label for ${label}`,
+        placeholder: isNew ? 'Portfolio' : '',
+      }),
+      link: input('link', {
+        'aria-label': `Link for ${label}`,
+        placeholder: isNew ? 'https://' : '',
+        spellCheck: false,
+      }),
+    }
     return (
       <tr key={page?.id || 'new'} className={isNew ? 'new-row' : undefined} onBlur={(event) => onRowBlur(event, page)}>
-        <td>
-          <input
-            ref={isNew ? newName : undefined}
-            id={isNew ? 'new-person-name' : undefined}
-            className="sheet-input"
-            data-col="name"
-            aria-label={`Name for ${label}`}
-            placeholder={isNew ? 'New person' : ''}
-            value={fields.name}
-            onChange={(event) => (page ? edit(page, { ...fields, name: event.target.value }) : editFresh({ ...fields, name: event.target.value }))}
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="role"
-            aria-label={`Role for ${label}`}
-            value={fields.role}
-            onChange={(event) => (page ? edit(page, { ...fields, role: event.target.value }) : editFresh({ ...fields, role: event.target.value }))}
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="location"
-            aria-label={`Location for ${label}`}
-            value={fields.location}
-            onChange={(event) =>
-              page ? edit(page, { ...fields, location: event.target.value }) : editFresh({ ...fields, location: event.target.value })
-            }
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="email"
-            type="email"
-            aria-label={`Email for ${label}`}
-            placeholder={isNew ? 'name@example.com' : ''}
-            spellCheck={false}
-            value={fields.email}
-            onChange={(event) => (page ? edit(page, { ...fields, email: event.target.value }) : editFresh({ ...fields, email: event.target.value }))}
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="work"
-            type="tel"
-            aria-label={`Work phone for ${label}`}
-            placeholder={isNew ? '(202) 555-0100' : ''}
-            spellCheck={false}
-            value={fields.work}
-            onChange={(event) => (page ? edit(page, { ...fields, work: event.target.value }) : editFresh({ ...fields, work: event.target.value }))}
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="mobile"
-            type="tel"
-            aria-label={`Mobile phone for ${label}`}
-            placeholder={isNew ? '(202) 555-0199' : ''}
-            spellCheck={false}
-            value={fields.mobile}
-            onChange={(event) =>
-              page ? edit(page, { ...fields, mobile: event.target.value }) : editFresh({ ...fields, mobile: event.target.value })
-            }
-          />
-        </td>
-        <td>
-          <div className="photo-cell">
-            {/^(https:\/\/|\/)/.test(fields.photo) && <img src={fields.photo} alt="" />}
-            <input
-              className="sheet-input"
-              data-col="photo"
-              aria-label={`Photo for ${label}`}
-              placeholder={isNew ? 'https://' : ''}
-              spellCheck={false}
-              value={fields.photo}
-              onChange={(event) => (page ? edit(page, { ...fields, photo: event.target.value }) : editFresh({ ...fields, photo: event.target.value }))}
-            />
-            <button type="button" className="icon-btn" aria-label={`Choose photo for ${label}`} onClick={() => choosePhoto(page)}>
-              <ImagePlus size={16} />
-            </button>
-            {fields.photo && (
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={`Remove photo for ${label}`}
-                onClick={() => (page ? edit(page, { ...fields, photo: '' }) : editFresh({ ...fields, photo: '' }))}
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-        </td>
-        <td>
-          <button
-            type="button"
-            className="social-pills"
-            data-col="socials"
-            aria-label={`Social links for ${label}`}
-            aria-expanded={socialFor === (page?.id || 'new')}
-            ref={(node) => {
-              const key = page?.id || 'new'
-              if (node) anchors.current.set(key, node)
-              else anchors.current.delete(key)
-            }}
-            onClick={() => setSocialFor((current) => (current === (page?.id || 'new') ? null : page?.id || 'new'))}
-          >
-            {fields.socials.length ? (
-              fields.socials.map((item) => <BioIcon key={item.icon + item.url} name={item.icon} size={16} />)
-            ) : (
-              <span className="cell-placeholder">Add</span>
-            )}
-          </button>
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="linkTitle"
-            aria-label={`Link label for ${label}`}
-            placeholder={isNew ? 'Portfolio' : ''}
-            value={fields.linkTitle}
-            onChange={(event) =>
-              page ? edit(page, { ...fields, linkTitle: event.target.value }) : editFresh({ ...fields, linkTitle: event.target.value })
-            }
-          />
-        </td>
-        <td>
-          <input
-            className="sheet-input"
-            data-col="link"
-            aria-label={`Link for ${label}`}
-            placeholder={isNew ? 'https://' : ''}
-            spellCheck={false}
-            value={fields.link}
-            onChange={(event) => (page ? edit(page, { ...fields, link: event.target.value }) : editFresh({ ...fields, link: event.target.value }))}
-          />
-        </td>
+        {columns.map((column) => (
+          <td key={column.id}>{cells[column.id]}</td>
+        ))}
         <td className="row-menu">
           {page && (
             <RowMenu
@@ -840,38 +886,62 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
           >
             <FileSpreadsheet size={18} /> Import
           </button>
-          <button className="btn primary" onClick={() => newName.current?.focus()}>
+          <button className="btn primary" onClick={() => { setComposing(true); requestAnimationFrame(() => newName.current?.focus()) }}>
             <Plus size={18} /> Add person
           </button>
         </div>
       </div>
       <p className="sub group-note">
-        Name, role, location, email, phones, photo, social links, and the first link belong to each person. Colors,
-        type, and the other blocks are shared. Saving the design updates every live page, including blocks you remove.
+        Name, role, location, email, phones, and photo belong to each person. Add column turns on Socials or a link,
+        and that block shows up in Edit design. Saving the design updates every live page.
       </p>
-      <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
+      <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. Add row adds someone new.</p>
       <Alert error={dialog ? '' : error} />
       <Sheet>
-        <table className="group-table" onKeyDown={onTableKey}>
+        <table className="group-table" onKeyDown={onTableKey} style={{ minWidth: columns.length * 168 + 56 }}>
           <caption className="sr-only">People in {group.name}</caption>
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Location</th>
-              <th>Email</th>
-              <th>Work phone</th>
-              <th>Mobile phone</th>
-              <th>Photo</th>
-              <th>Socials</th>
-              <th>Link label</th>
-              <th>Link</th>
-              <th className="row-menu" aria-label="More" />
+              {columns.map((column) => (
+                <th key={column.id}>
+                  <span className="col-head">
+                    {column.label}
+                    {!column.locked && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`Remove ${column.label} column`}
+                        title="Remove column"
+                        onClick={() => changeColumns(columnIds.filter((id) => id !== column.id))}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </span>
+                </th>
+              ))}
+              <th className="row-menu">
+                <ColumnMenu columns={columnIds} onAdd={(id) => changeColumns([...columnIds, id])} />
+              </th>
             </tr>
           </thead>
           <tbody>
             {members.map((page) => renderRow(page, rowFields(page), false))}
-            {renderRow(null, fresh, true)}
+            {composing ? (
+              renderRow(null, fresh, true)
+            ) : (
+              <tr className="add-row">
+                <td>
+                  <button type="button" className="add-row-btn" onClick={() => setComposing(true)}>
+                    Add row
+                  </button>
+                </td>
+                {columns.slice(1).map((column) => (
+                  <td key={column.id} />
+                ))}
+                <td className="row-menu" />
+              </tr>
+            )}
           </tbody>
         </table>
       </Sheet>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, FileText, Image, Phone, Play, Rss } from 'lucide-react'
+import { ArrowUpRight, FileText, Image, Phone, Play, Rss, Share2 } from 'lucide-react'
 import { defaults } from './samples'
 import { contactHref, normalizeEmail, normalizePhone } from './sheet'
 import { PhotoFrame } from './PhotoFrame'
@@ -188,6 +188,13 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
       )
     }
     case 'socials':
+      if (!items.length) {
+        return editing ? (
+          <div className="bio-placeholder">
+            <Share2 /> Add social links
+          </div>
+        ) : null
+      }
       return (
         <div className="bio-social">
           {items.map((item, i) => (

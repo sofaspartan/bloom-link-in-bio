@@ -383,9 +383,37 @@ h2 {
 }
 .group-table {
   width: 100%;
-  min-width: 1320px;
   border-collapse: collapse;
   font-size: 14.5px;
+}
+.col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.col-head .icon-btn,
+.group-table th.row-menu .icon-btn {
+  width: 26px;
+  height: 26px;
+  color: #8b8d99;
+}
+.group-table td:has(.add-row-btn) {
+  padding: 0;
+}
+.add-row-btn {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  color: #5c4cae;
+  font-weight: 620;
+}
+.add-row-btn:hover {
+  background: #f4f0ff;
+}
+.group-table tr.add-row td {
+  background: #fbfaff;
 }
 .group-table th,
 .group-table td {
