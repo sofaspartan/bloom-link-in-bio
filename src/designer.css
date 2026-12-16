@@ -865,6 +865,18 @@
 .ds-note {
   overflow-wrap: anywhere;
 }
+.ds-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 620;
+}
+.ds-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
 
 /* Sharing and preview */
 .ds-share {

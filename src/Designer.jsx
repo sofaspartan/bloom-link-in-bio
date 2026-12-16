@@ -64,6 +64,13 @@ import {
   X,
 } from 'lucide-react'
 import { Bio, BioIcon, arrows, galleryRatios } from './Bio'
+import {
+  CONTACT_KINDS,
+  contactItems,
+  defaultContactIcon,
+  newContactItem,
+  nextContactLabel,
+} from './contact'
 import { buttonIconNames, iconLabel, socialIconNames } from './icons'
 import CropDialog from './CropDialog'
 import PageLinks from './PageLinks'
@@ -75,7 +82,7 @@ const library = {
     UserRound,
     { title: 'Your name', description: 'A little about you', image: '', shape: 'circle' },
   ],
-  link: ['Link', Link2, { title: 'New link', url: '', icon: '' }],
+  link: ['Button', Link2, { title: 'New button', url: '', icon: '', action: 'url' }],
   socials: ['Socials', Share2, { items: [{ icon: 'Instagram', url: '' }] }],
   contact: ['Contact', Phone, { title: 'Contact', layout: 'list', email: '', work: '', mobile: '' }],
   text: ['Text', Type, { title: 'Heading', description: 'Write something here.' }],
@@ -663,6 +670,181 @@ function ProfileFields({ block, update, pickMedia, layout }) {
   )
 }
 
+function ContactMethods({ block, update, layout }) {
+  const [adding, setAdding] = useState('phone')
+  const buttons = block.layout === 'buttons'
+  const items = contactItems(block)
+  function commit(next, key) {
+    const valueOf = (id) => {
+      const match = next.find((item) => item.id === id)
+      return typeof match?.value === 'string' ? match.value : ''
+    }
+    update({ items: next, email: valueOf('email'), work: valueOf('work'), mobile: valueOf('mobile') }, key)
+  }
+  function patch(index, partial, key) {
+    commit(
+      items.map((item, i) => (i === index ? { ...item, ...partial } : item)),
+      key || Object.keys(partial)[0],
+    )
+  }
+  function move(index, offset) {
+    const next = [...items]
+    const [item] = next.splice(index, 1)
+    next.splice(index + offset, 0, item)
+    commit(next)
+  }
+  return (
+    <>
+      <label className="ds-check">
+        <input
+          type="checkbox"
+          checked={block.showTitle !== false}
+          onChange={(e) => update({ showTitle: e.target.checked }, 'showTitle')}
+        />
+        Show title
+      </label>
+      <Choices
+        label="Contact style"
+        value={buttons ? 'buttons' : 'list'}
+        options={[
+          ['list', 'List'],
+          ['buttons', 'Buttons'],
+        ]}
+        change={(mode) => update({ layout: mode }, 'layout')}
+      />
+      {items.map((item, index) => {
+        const kind = CONTACT_KINDS.some(([id]) => id === item.kind)
+          ? item.kind
+          : item.id === 'email'
+            ? 'email'
+            : item.id === 'work' || item.id === 'mobile'
+              ? 'phone'
+              : 'other'
+        const fromSheet = layout && (item.id === 'email' || item.id === 'work' || item.id === 'mobile')
+        const valueLabel = kind === 'email' ? 'Email' : kind === 'phone' ? 'Phone number' : 'Link'
+        const valueMode = kind === 'email' ? 'email' : kind === 'phone' ? 'tel' : 'url'
+        const valueHint =
+          kind === 'email' ? 'name@example.com' : kind === 'phone' ? '(202) 555-0100' : 'https://'
+        return (
+          <div className="ds-item" key={item.id || index}>
+            <div className="ds-row">
+              <strong>{item.label || 'Contact'}</strong>
+              <Tool icon={ArrowUp} label="Move contact method up" disabled={!index} onClick={() => move(index, -1)} />
+              <Tool
+                icon={ArrowDown}
+                label="Move contact method down"
+                disabled={index === items.length - 1}
+                onClick={() => move(index, 1)}
+              />
+              <Tool
+                icon={Trash2}
+                label="Remove contact method"
+                onClick={() => commit(items.filter((_, i) => i !== index))}
+              />
+            </div>
+            <label className="ds-field">
+              Type
+              <select
+                className="field"
+                aria-label={`Type for ${item.label || 'contact method'}`}
+                value={kind}
+                onChange={(e) => {
+                  const nextKind = e.target.value
+                  patch(index, {
+                    kind: nextKind,
+                    icon: defaultContactIcon(nextKind),
+                    label: nextContactLabel(item, nextKind),
+                  })
+                }}
+              >
+                {CONTACT_KINDS.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Field
+              label="Label"
+              placeholder="Work, Mobile, Studio…"
+              value={item.label || ''}
+              change={(label) => patch(index, { label }, 'label')}
+            />
+            <Field
+              label={valueLabel}
+              inputMode={valueMode}
+              autoComplete={kind === 'email' ? 'email' : kind === 'phone' ? 'tel' : 'url'}
+              placeholder={valueHint}
+              value={item.value || ''}
+              change={(value) => patch(index, { value }, 'value')}
+            />
+            {fromSheet && (
+              <p className="ds-note">This row is filled from each person's matching column on the group sheet.</p>
+            )}
+            {buttons && (
+              <>
+                <IconPicker
+                  label="Icon"
+                  value={item.icon || ''}
+                  change={(icon) => patch(index, { icon }, 'icon')}
+                />
+                <IconPicker
+                  label="Arrow icon"
+                  options={['', ...Object.keys(arrows)]}
+                  value={item.showArrow === false ? '' : item.arrow || 'ArrowUpRight'}
+                  change={(arrow) => patch(index, arrow ? { arrow, showArrow: true } : { showArrow: false }, 'arrow')}
+                />
+              </>
+            )}
+            {!buttons && (
+              <label className="ds-field">
+                Icon
+                <select
+                  className="field"
+                  aria-label={`Icon for ${item.label || 'contact method'}`}
+                  value={item.icon || defaultContactIcon(kind)}
+                  onChange={(e) => patch(index, { icon: e.target.value }, 'icon')}
+                >
+                  {[
+                    ...new Set(
+                      [item.icon, 'Mail', 'Phone', 'Smartphone', 'MessageCircle', 'Globe', ...socialIconNames].filter(Boolean),
+                    ),
+                  ].map((name) => (
+                      <option key={name} value={name}>
+                        {iconLabel(name)}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )
+      })}
+      <label className="ds-field">
+        Add a method
+        <select className="field" aria-label="Contact method to add" value={adding} onChange={(e) => setAdding(e.target.value)}>
+          {CONTACT_KINDS.map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button type="button" className="btn ds-add-item" onClick={() => commit([...items, newContactItem(adding)])}>
+        Add method
+      </button>
+      <p className="ds-note">
+        Email opens a message and a phone number starts a call. A link, social profile, or other method opens its address.
+      </p>
+      {layout && (
+        <p className="ds-note">
+          Dropping Email, Work, or Mobile here removes that row from every page. Other methods stay as you set them.
+        </p>
+      )}
+    </>
+  )
+}
+
 function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadius, pageText, pageAlign, layout }) {
   const { type, hidden } = block
   const defaults = library[type][2]
@@ -710,44 +892,45 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
           )}
           {isProfile && <ProfileFields {...{ block, update, pickMedia, layout }} />}
           {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
-          {type === 'contact' && (
-            <>
-              <Choices
-                label="Contact style"
-                value={block.layout === 'buttons' ? 'buttons' : 'list'}
-                options={[
-                  ['list', 'List'],
-                  ['buttons', 'Buttons'],
-                ]}
-                change={(mode) => update({ layout: mode }, 'layout')}
-              />
-              <Field label="Email" inputMode="email" autoComplete="email" placeholder="name@example.com" {...field('email', '')} />
-              <Field label="Work phone" inputMode="tel" autoComplete="tel" placeholder="(202) 555-0100" {...field('work', '')} />
-              <Field
-                label="Mobile phone"
-                inputMode="tel"
-                autoComplete="tel"
-                placeholder="(202) 555-0199"
-                {...field('mobile', '')}
-              />
-              <p className="ds-note">List and buttons both open an email or a phone call.</p>
-              {layout && (
-                <p className="ds-note">
-                  Each person's email, work phone, and mobile phone from the group sheet fill this block.
-                </p>
-              )}
-            </>
-          )}
+          {type === 'contact' && <ContactMethods block={block} update={update} layout={layout} />}
           {type === 'experience' && <Field label="Date" {...field('date')} />}
           {'description' in defaults && (
             <Field area rows={4} label={isProfile ? 'Bio' : 'Description'} {...field('description')} />
           )}
           {type === 'file' && <MediaField label="File" file pickMedia={pickMedia} {...field('url')} />}
+          {type === 'link' && (
+            <Choices
+              label="Button type"
+              value={['email', 'phone', 'social'].includes(block.action) ? block.action : 'url'}
+              options={[
+                ['url', 'Link'],
+                ['email', 'Email'],
+                ['phone', 'Phone'],
+                ['social', 'Social'],
+              ]}
+              change={(action) => {
+                const icons = { url: '', email: 'Mail', phone: 'Phone', social: 'Instagram' }
+                const keep = action === 'social' && socialIconNames.includes(block.icon)
+                update({ action, icon: keep ? block.icon : icons[action] }, 'action')
+              }}
+            />
+          )}
           {'url' in defaults && (
             <Field
-              label={urlLabel[type] || 'Link URL'}
-              inputMode="url"
-              placeholder="https://"
+              label={
+                type === 'link'
+                  ? { email: 'Email', phone: 'Phone number', social: 'Profile URL' }[block.action] || 'Link URL'
+                  : urlLabel[type] || 'Link URL'
+              }
+              inputMode={
+                type === 'link' ? { email: 'email', phone: 'tel', social: 'url' }[block.action] || 'url' : 'url'
+              }
+              autoComplete={type === 'link' && block.action === 'email' ? 'email' : type === 'link' && block.action === 'phone' ? 'tel' : undefined}
+              placeholder={
+                type === 'link'
+                  ? { email: 'name@example.com', phone: '(202) 555-0100', social: 'https://' }[block.action] || 'https://'
+                  : 'https://'
+              }
               {...field('url')}
             />
           )}
@@ -769,6 +952,11 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
               }
               change={(arrow) => update(arrow ? { arrow, showArrow: true } : { showArrow: false })}
             />
+          )}
+          {type === 'link' && layout && (
+            <p className="ds-note">
+              On a group, the sheet's link label and link fill the first button. Choose the type that matches those links.
+            </p>
           )}
           {['image', 'link', 'post'].includes(type) && (
             <MediaField

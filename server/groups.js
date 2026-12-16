@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { COLUMN_IDS, DEFAULT_COLUMNS, blockFlags, columnsForPeople, normalizeColumns, reconcileColumns, syncBlocks } from '../src/columns.js'
 import { templates } from '../src/samples.js'
+import { fillContact } from '../src/contact.js'
 import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, socialIcon } from '../src/sheet.js'
 import { read, write, remove } from './store.js'
 import {
@@ -169,11 +170,7 @@ export function applyFields(template, fields, columns) {
       const profileAt = blocks.findIndex((block) => block.type === 'profile')
       blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
     }
-    if (contact) {
-      contact.email = fields.email || ''
-      contact.work = fields.work || ''
-      contact.mobile = fields.mobile || ''
-    }
+    if (contact) fillContact(contact, fields)
   }
   if (allow.link) {
     let link = blocks.find((block) => block.type === 'link')
