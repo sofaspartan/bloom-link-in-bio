@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { templates } from '../src/samples.js'
 import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, socialIcon } from '../src/sheet.js'
@@ -280,28 +279,11 @@ async function fanOut(owner, group) {
       const page = await readPage(pageId)
       if (!page || page.owner !== owner || page.groupId !== group.id) break
       const fields = page.fields ?? {}
-      page.content = applyFields(group.content, fields)
-      const style = (group.content.blocks ?? []).find((block) => block.type === 'contact')?.layout
-      if (page.live && page.published && (style === 'list' || style === 'buttons')) {
-        const published = structuredClone(page.published)
-        const blocks = published.blocks ?? []
-        published.blocks = blocks
-        let contact = blocks.find((block) => block.type === 'contact')
-        if (!contact && hasContact(fields)) {
-          contact = {
-            type: 'contact',
-            id: 'contact-shared',
-            title: 'Contact',
-            layout: style,
-            email: fields.email || '',
-            work: fields.work || '',
-            mobile: fields.mobile || '',
-          }
-          const socialAt = blocks.findIndex((block) => block.type === 'socials')
-          const profileAt = blocks.findIndex((block) => block.type === 'profile')
-          blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
-        } else if (contact) contact.layout = style
-        page.published = published
+      const next = applyFields(group.content, fields)
+      page.content = next
+      if (page.live) {
+        page.published = structuredClone(next)
+        if (fields.name) page.publishedTitle = fields.name
       }
       page.updated = Date.now()
       try {
@@ -413,13 +395,13 @@ export async function editGroup(record, groupId, body) {
     }
     check(input.pageId, 400, 'Page not found.')
     const page = await memberPage(owner, group, input.pageId)
+    const next = applyFields(shared, fields)
     page.title = fields.name
     page.fields = fields
-    page.content = applyFields(shared, fields)
+    page.content = next
     page.updated = Date.now()
     if (page.live) {
-      const publishedBase = page.published ?? page.content
-      page.published = applyFields(shareContact(publishedBase, hasContact(fields)), fields)
+      page.published = structuredClone(next)
       page.publishedTitle = fields.name
     }
     const savedPage = await savePage(page)
@@ -452,6 +434,6 @@ export async function editGroup(record, groupId, body) {
   }
   const name = (input.name || input.title || group.name).trim() || group.name
   const saved = await changeGroup(group.id, (current) => ({ ...current, name, content }))
-  const pages = input.content && !isDeepStrictEqual(input.content, group.content) ? await fanOut(owner, saved) : []
+  const pages = input.content ? await fanOut(owner, saved) : []
   return { group: presentGroup(saved), pages }
 }

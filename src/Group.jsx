@@ -847,8 +847,7 @@ export default function GroupPage({ group, pages, pickMedia, notify, apply }) {
       </div>
       <p className="sub group-note">
         Name, role, location, email, phones, photo, social links, and the first link belong to each person. Colors,
-        type, and the other blocks are shared. A design change shows up as unpublished edits on live pages.
-        The contact list or buttons choice shows on live pages right away.
+        type, and the other blocks are shared. Saving the design updates every live page, including blocks you remove.
       </p>
       <p className="sub sheet-hint">Each row is a person. Edit a cell, then click away or press Enter to save. The last row adds someone new.</p>
       <Alert error={dialog ? '' : error} />
