@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
 import { templates } from '../src/samples.js'
-import { normalizeLink, normalizePhoto, socialIcon } from '../src/sheet.js'
+import { normalizeEmail, normalizeLink, normalizePhone, normalizePhoto, socialIcon } from '../src/sheet.js'
 import { read, write, remove } from './store.js'
 import {
   addPages,
@@ -26,6 +26,9 @@ const person = z.strictObject({
   role: text(120).optional().default(''),
   location: text(120).optional().default(''),
   photo: text(1000).optional().default(''),
+  email: text(254).optional().default(''),
+  work: text(40).optional().default(''),
+  mobile: text(40).optional().default(''),
   linkTitle: text(120).optional().default(''),
   link: text(500).optional().default(''),
   socials: z.array(social).max(8).optional().default([]),
@@ -63,6 +66,18 @@ function safeLink(value) {
   return url
 }
 
+function safeEmail(value) {
+  const email = normalizeEmail(value)
+  check(email != null, 400, 'Enter an email address.')
+  return email
+}
+
+function safePhone(value, label) {
+  const phone = normalizePhone(value)
+  check(phone != null, 400, `Enter a ${label}.`)
+  return phone
+}
+
 function cleanSocials(list) {
   return list.filter((item) => item.url).map((item) => {
     const icon = socialIcon(item.icon)
@@ -77,13 +92,40 @@ function cleanPerson(input) {
     role: input.role,
     location: input.location,
     photo: safePhoto(input.photo),
+    email: safeEmail(input.email),
+    work: safePhone(input.work, 'work phone'),
+    mobile: safePhone(input.mobile, 'mobile phone'),
     linkTitle: input.linkTitle,
     link: safeLink(input.link),
     socials: cleanSocials(input.socials),
   }
 }
 
-// Name, role, location, photo, social links, and the first link are the person's own.
+function hasContact(fields) {
+  return Boolean(fields.email || fields.work || fields.mobile)
+}
+
+// Keep the shared contact block's title and list-or-buttons choice, and fill its details from the sheet.
+export function shareContact(content, needed) {
+  if (!needed || (content?.blocks ?? []).some((block) => block.type === 'contact')) return content
+  const next = structuredClone(content)
+  const blocks = next.blocks ?? []
+  next.blocks = blocks
+  const socialAt = blocks.findIndex((block) => block.type === 'socials')
+  const profileAt = blocks.findIndex((block) => block.type === 'profile')
+  blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, {
+    type: 'contact',
+    id: 'contact-shared',
+    title: 'Contact',
+    layout: 'list',
+    email: '',
+    work: '',
+    mobile: '',
+  })
+  return next
+}
+
+// Name, role, location, photo, contact details, social links, and the first link are the person's own.
 // Every other block and the page style come from the shared design.
 export function applyFields(template, fields) {
   const content = structuredClone(template)
@@ -110,6 +152,18 @@ export function applyFields(template, fields) {
     }
     socialBlock.items = socials.map(({ icon, url }) => ({ icon, url }))
   } else if (socialBlock) socialBlock.items = []
+  let contact = blocks.find((block) => block.type === 'contact')
+  if (!contact && hasContact(fields)) {
+    contact = { type: 'contact', id: 'contact-member', title: 'Contact', layout: 'list', email: '', work: '', mobile: '' }
+    const socialAt = blocks.findIndex((block) => block.type === 'socials')
+    const profileAt = blocks.findIndex((block) => block.type === 'profile')
+    blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
+  }
+  if (contact) {
+    contact.email = fields.email || ''
+    contact.work = fields.work || ''
+    contact.mobile = fields.mobile || ''
+  }
   let link = blocks.find((block) => block.type === 'link')
   if (fields.linkTitle || fields.link) {
     if (!link) {
@@ -225,7 +279,30 @@ async function fanOut(owner, group) {
     for (let retry = 0; retry < 3; retry++) {
       const page = await readPage(pageId)
       if (!page || page.owner !== owner || page.groupId !== group.id) break
-      page.content = applyFields(group.content, page.fields ?? {})
+      const fields = page.fields ?? {}
+      page.content = applyFields(group.content, fields)
+      const style = (group.content.blocks ?? []).find((block) => block.type === 'contact')?.layout
+      if (page.live && page.published && (style === 'list' || style === 'buttons')) {
+        const published = structuredClone(page.published)
+        const blocks = published.blocks ?? []
+        published.blocks = blocks
+        let contact = blocks.find((block) => block.type === 'contact')
+        if (!contact && hasContact(fields)) {
+          contact = {
+            type: 'contact',
+            id: 'contact-shared',
+            title: 'Contact',
+            layout: style,
+            email: fields.email || '',
+            work: fields.work || '',
+            mobile: fields.mobile || '',
+          }
+          const socialAt = blocks.findIndex((block) => block.type === 'socials')
+          const profileAt = blocks.findIndex((block) => block.type === 'profile')
+          blocks.splice(socialAt >= 0 ? socialAt + 1 : Math.max(0, profileAt + 1), 0, contact)
+        } else if (contact) contact.layout = style
+        page.published = published
+      }
       page.updated = Date.now()
       try {
         pages.push(await shown(owner, await savePage(page)))
@@ -294,12 +371,16 @@ export async function editGroup(record, groupId, body) {
   if (input.action === 'import') {
     check(input.people?.length, 400, 'Add at least one person.')
     const taken = new Set()
+    const people = input.people.map((raw) => cleanPerson(raw))
+    const shared = shareContact(group.content, people.some(hasContact))
+    const drafting = shared === group.content ? group : { ...group, content: shared }
     const drafts = []
-    for (const raw of input.people) drafts.push(await draftMember(group, cleanPerson(raw), taken))
+    for (const fields of people) drafts.push(await draftMember(drafting, fields, taken))
     await addPages(owner, drafts)
     try {
       const saved = await changeGroup(group.id, (current) => ({
         ...current,
+        content: shareContact(current.content, people.some(hasContact)),
         members: [...(current.members ?? []), ...drafts.map((page) => page.id)],
       }))
       const pages = []
@@ -314,12 +395,14 @@ export async function editGroup(record, groupId, body) {
   if (input.action === 'add' || input.action === 'update') {
     check(input.person, 400, 'Enter a name.')
     const fields = cleanPerson(input.person)
+    const shared = shareContact(group.content, hasContact(fields))
     if (input.action === 'add') {
-      const page = await draftMember(group, fields, new Set())
+      const page = await draftMember(shared === group.content ? group : { ...group, content: shared }, fields, new Set())
       await addPages(owner, [page])
       try {
         await changeGroup(group.id, (current) => ({
           ...current,
+          content: shareContact(current.content, hasContact(fields)),
           members: [...(current.members ?? []), page.id],
         }))
       } catch (error) {
@@ -332,13 +415,22 @@ export async function editGroup(record, groupId, body) {
     const page = await memberPage(owner, group, input.pageId)
     page.title = fields.name
     page.fields = fields
-    page.content = applyFields(group.content, fields)
+    page.content = applyFields(shared, fields)
     page.updated = Date.now()
     if (page.live) {
-      page.published = applyFields(page.published ?? page.content, fields)
+      const publishedBase = page.published ?? page.content
+      page.published = applyFields(shareContact(publishedBase, hasContact(fields)), fields)
       page.publishedTitle = fields.name
     }
-    return { group: presentGroup(group), pages: [await shown(owner, await savePage(page))] }
+    const savedPage = await savePage(page)
+    const savedGroup =
+      shared === group.content
+        ? group
+        : await changeGroup(group.id, (current) => ({
+            ...current,
+            content: shareContact(current.content, true),
+          }))
+    return { group: presentGroup(savedGroup), pages: [await shown(owner, savedPage)] }
   }
 
   if (input.action === 'remove') {

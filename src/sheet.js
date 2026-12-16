@@ -2,6 +2,9 @@ export const TEMPLATE_HEADERS = [
   'Name',
   'Role',
   'Location',
+  'Email',
+  'Work phone',
+  'Mobile phone',
   'Photo',
   'Social 1 icon',
   'Social 1 url',
@@ -17,6 +20,9 @@ export const EXAMPLE_ROW = [
   'Example Person',
   'Designer',
   'Brooklyn',
+  'hello@example.com',
+  '(718) 555-0100',
+  '(917) 555-0199',
   '',
   'Instagram',
   'https://instagram.com/example',
@@ -165,6 +171,20 @@ const FIELDS = {
   photourl: 'photo',
   picture: 'photo',
   avatar: 'photo',
+  email: 'email',
+  emailaddress: 'email',
+  workphone: 'work',
+  workphonenumber: 'work',
+  officephone: 'work',
+  businessphone: 'work',
+  phone: 'work',
+  telephone: 'work',
+  mobile: 'mobile',
+  mobilephone: 'mobile',
+  mobilephonenumber: 'mobile',
+  cellphone: 'mobile',
+  cellphonenumber: 'mobile',
+  cell: 'mobile',
   linklabel: 'linkTitle',
   linktitle: 'linkTitle',
   buttonlabel: 'linkTitle',
@@ -227,6 +247,31 @@ export function normalizePhoto(value) {
   }
   if ((url.startsWith('/') || url.startsWith('https://')) && !url.startsWith('//')) return url
   return null
+}
+
+export function normalizeEmail(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  const address = raw.replace(/^mailto:/i, '')
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) return null
+  return address
+}
+
+export function normalizePhone(value) {
+  const raw = String(value ?? '').trim()
+  if (!raw) return ''
+  const body = raw.replace(/^tel:/i, '').trim()
+  const digits = body.replace(/\D/g, '')
+  if (digits.length < 7 || digits.length > 15) return null
+  if (/[^\d+\s().-]/.test(body)) return null
+  return body
+}
+
+export function contactHref(kind, value) {
+  if (!value) return ''
+  if (kind === 'email') return `mailto:${value}`
+  const digits = String(value).replace(/\D/g, '')
+  return `tel:${String(value).trim().startsWith('+') ? '+' : ''}${digits}`
 }
 
 function csvEscape(value) {
@@ -308,7 +353,7 @@ function classify(key) {
 }
 
 function personFromRow(row, columns) {
-  const fields = { name: '', role: '', location: '', photo: '', linkTitle: '', link: '' }
+  const fields = { name: '', role: '', location: '', email: '', work: '', mobile: '', photo: '', linkTitle: '', link: '' }
   const pairs = new Map()
   const named = []
   for (const column of columns) {
@@ -350,6 +395,12 @@ function personFromRow(row, columns) {
   if (socials.length > 8) socials.length = 8
   const link = normalizeLink(fields.link)
   if (link == null) problems.push('the link needs to be a web address or email')
+  const email = normalizeEmail(fields.email)
+  if (email == null) problems.push('the email needs to be an email address')
+  const work = normalizePhone(fields.work)
+  if (work == null) problems.push('the work phone needs to be a phone number')
+  const mobile = normalizePhone(fields.mobile)
+  if (mobile == null) problems.push('the mobile phone needs to be a phone number')
   const photo = normalizePhoto(fields.photo)
   if (photo == null) problems.push('the photo needs to be an https link')
   if (!fields.name) problems.push('a name is required')
@@ -360,6 +411,9 @@ function personFromRow(row, columns) {
       role: fields.role,
       location: fields.location,
       photo: photo || '',
+      email: email || '',
+      work: work || '',
+      mobile: mobile || '',
       linkTitle: fields.linkTitle,
       link: link || '',
       socials,

@@ -506,6 +506,50 @@ test('a group photo fills the profile image and leaves the cover alone', async (
   assert.equal(shown.cover, '/gallery/sea.webp')
 })
 
+test('group contact details become a clickable contact block', async () => {
+  const owner = client()
+  const visitor = client()
+  await owner.json('demo', {})
+  const { group } = await owner.json('groups', { name: 'Desk' })
+  const added = await owner.json(`groups/${group.id}`, {
+    action: 'add',
+    person: {
+      name: 'Ada West',
+      email: 'mailto:ada@example.com',
+      work: '+1 (202) 555-0100',
+      mobile: '202.555.0199',
+    },
+  })
+  const contact = (page) => page.content.blocks.find((block) => block.type === 'contact')
+  const block = contact(added.pages[0])
+  assert.equal(block.email, 'ada@example.com')
+  assert.equal(block.work, '+1 (202) 555-0100')
+  assert.equal(block.mobile, '202.555.0199')
+  assert.equal(block.layout, 'list')
+  assert.equal(added.group.content.blocks.some((item) => item.type === 'contact'), true)
+  const next = structuredClone(added.group.content)
+  next.blocks.find((item) => item.type === 'contact').layout = 'buttons'
+  const designed = await owner.json(`groups/${group.id}`, { content: next })
+  const drafted = designed.pages.find((page) => page.id === added.pages[0].id)
+  assert.equal(contact(drafted).layout, 'buttons')
+  const early = await visitor.json(`public/${added.pages[0].slug}`)
+  assert.equal(early.content.blocks.find((item) => item.type === 'contact').layout, 'buttons')
+  await owner.json(`pages/${added.pages[0].id}`, { action: 'publish' })
+  await owner.json(`groups/${group.id}`, {
+    action: 'update',
+    pageId: added.pages[0].id,
+    person: { name: 'Ada West', email: 'ada@example.com', work: '(202) 555-0100', mobile: '' },
+  })
+  const live = await visitor.json(`public/${added.pages[0].slug}`)
+  const shown = live.content.blocks.find((item) => item.type === 'contact')
+  assert.equal(shown.layout, 'buttons')
+  assert.equal(shown.email, 'ada@example.com')
+  assert.equal(shown.work, '(202) 555-0100')
+  assert.equal(shown.mobile, '')
+  await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Mail', email: 'not-an-email' } }, 400)
+  await owner.json(`groups/${group.id}`, { action: 'add', person: { name: 'No Phone', work: 'call me' } }, 400)
+})
+
 test('a spreadsheet import creates one page per person', async () => {
   const owner = client()
   await owner.json('demo', {})

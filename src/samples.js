@@ -83,6 +83,7 @@ export const templates = {
     { bg: '#fffaf0', align: 'left', button: '#191923', buttonText: '#ffffff', radius: 10, gap: 20 },
     profile('Your name', 'Your role · Location'),
     socials('Linkedin', 'Mail'),
+    { type: 'contact', title: 'Contact', layout: 'list', email: '', work: '', mobile: '' },
     { type: 'text', title: 'Experience' },
     ...resume,
   ),
