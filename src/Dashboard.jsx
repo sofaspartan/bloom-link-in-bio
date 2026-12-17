@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   Folder,
+  Layers,
   ArrowDownWideNarrow,
   ChartNoAxesColumn,
   Check,
@@ -311,14 +312,41 @@ export default function Dashboard({ pages, groups = [], guest, notify, upsert, r
   }
   const create = (
     <div className="headline-actions">
-      <button className="btn" onClick={() => { setGroupError(''); setGroupName(''); show({ mode: 'group' }) }}>
-        <Folder size={18} />
-        Page group
-      </button>
-      <button className="btn primary" onClick={() => open('create')}>
-        <Plus size={19} />
-        Create page
-      </button>
+      <Menu
+        className="create-menu"
+        label="Create"
+        align="right"
+        buttonClass="btn primary create-btn"
+        trigger={
+          <>
+            <Plus size={18} />
+            Create
+            <ChevronDown size={16} />
+          </>
+        }
+        options={[
+          [
+            'Create page',
+            FileText,
+            () => open('create'),
+            null,
+            false,
+            'A link page, CV, or blank canvas with its own design.',
+          ],
+          [
+            'Create Page Series',
+            Layers,
+            () => {
+              setGroupError('')
+              setGroupName('')
+              show({ mode: 'group' })
+            },
+            null,
+            false,
+            'Many pages that share one design, each with its own address.',
+          ],
+        ]}
+      />
     </div>
   )
   const loose = pages.filter((page) => !page.groupId)
@@ -454,13 +482,13 @@ export default function Dashboard({ pages, groups = [], guest, notify, upsert, r
         </p>
       )}
       {dialog?.mode === 'group' ? (
-        <Modal title="Page group" onClose={() => show(null)} width={445}>
+        <Modal title="Page series" onClose={() => show(null)} width={445}>
           <form className="stack" onSubmit={createGroup}>
             <p className="sub">
-              Pages in a group share one design. Each person still has their own address, QR code, and analytics.
+              Pages in a series share one design. Each one still has its own address, QR code, and analytics.
             </p>
             <Field
-              label="Group name"
+              label="Series name"
               data-focus
               required
               maxLength={120}
@@ -474,7 +502,7 @@ export default function Dashboard({ pages, groups = [], guest, notify, upsert, r
                 Cancel
               </button>
               <button className="btn primary" disabled={groupBusy}>
-                {groupBusy ? 'Working…' : 'Create group'}
+                {groupBusy ? 'Working…' : 'Create series'}
               </button>
             </div>
           </form>

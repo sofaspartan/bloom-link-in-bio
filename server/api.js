@@ -3,6 +3,7 @@ import { account, accountRoutes, authenticate, clearCookie } from './account.js'
 import { assetResponse, deleteAsset, maxFile, upload } from './media.js'
 import { editGroup, listGroups } from './groups.js'
 import { editPage, getStats, logEvent, publicPage, withTotals } from './pages.js'
+import { readFeed } from './feed.js'
 import { local } from './store.js'
 import { assemble, ApiError, check, rateLimit } from './workspace.js'
 
@@ -40,6 +41,10 @@ async function dispatch(request, ip) {
     if (route === 'public' && id) return Response.json(await publicPage('slug', id))
     if (route === 'link' && id) return Response.json(await publicPage('page', id))
     if (route === 'qr' && id) return Response.json(await publicPage('qr', id))
+    if (route === 'feed' && !id) {
+      await rateLimit(`feed:${ip || 'unknown'}`, 40, 60000)
+      return Response.json(await readFeed(url.searchParams.get('url')))
+    }
     const record = await authenticate(request)
     if (route === 'me' && !id) {
       const guestBlocked = guestDisabled && record?.data.user.guest

@@ -1,3 +1,4 @@
+import { FaInstagram, FaSpotify, FaTiktok } from 'react-icons/fa6'
 import { useEffect, useRef, useState } from 'react'
 import {
   DndContext,
@@ -81,18 +82,25 @@ const library = {
   text: ['Text', Type, { title: 'Heading', description: 'Write something here.' }],
   image: ['Image', Image, { image: '', title: '', url: '' }],
   gallery: ['Gallery', Images, { items: [], columns: 2 }],
-  video: ['Video', Video, { url: '', title: 'Watch my video' }],
+  video: ['Video', Video, { url: '', title: 'Watch my video', style: 'button' }],
   file: ['File', FileText, { title: 'Download file', url: '' }],
   experience: ['Experience', Briefcase, { title: 'Your role', description: 'Company', date: 'Present' }],
-  post: ['Post', NotebookText, { title: 'New post', description: '', url: '', image: '' }],
-  rss: ['RSS feed', Rss, { title: 'Latest posts', url: '' }],
+  post: [
+    'Spotlight',
+    NotebookText,
+    { title: 'New post', description: '', url: '', image: '', layout: 'simple' },
+  ],
+  instagram: ['Instagram', FaInstagram, { title: 'Instagram', items: [], columns: 3 }],
+  tiktok: ['TikTok', FaTiktok, { title: 'TikTok', handle: '@name', detail: '', url: '', items: [] }],
+  song: ['Song', FaSpotify, { title: 'Song', artist: 'Artist', url: '', image: '', style: 'card' }],
+  rss: ['RSS feed', Rss, { title: 'Latest posts', url: '', layout: 'rows', count: 5 }],
   divider: ['Divider', Minus, {}],
   spacer: ['Spacer', MoveVertical, { height: 24 }],
 }
 const sections = {
   Essentials: ['profile', 'link', 'socials', 'contact', 'text'],
   Media: ['image', 'gallery', 'video', 'file'],
-  Content: ['experience', 'post', 'rss'],
+  Content: ['experience', 'post', 'instagram', 'tiktok', 'song', 'rss'],
   Layout: ['divider', 'spacer'],
 }
 const tabs = { blocks: ['Blocks', Shapes], layers: ['Layers', Layers3], design: ['Design', Palette] }
@@ -280,7 +288,7 @@ function Choices({ label, value, options, change }) {
   return (
     <div className="ds-field">
       {label}
-      <div className="ds-choices" role="group" aria-label={label}>
+      <div className="ds-choices" data-count={options.length} role="group" aria-label={label}>
         {options.map(([val, name, Icon]) => (
           <button key={String(val)} aria-pressed={val === value} onClick={() => change(val)}>
             {Icon && <Icon size={16} />}
@@ -509,7 +517,7 @@ function IconPicker({ value, change, label = 'Icon', options = ['', ...buttonIco
 function ItemList({ block, setItems, pickMedia }) {
   const { items } = block
   const social = block.type === 'socials'
-  const name = social ? 'social link' : 'image'
+  const name = social ? 'social link' : block.type === 'instagram' ? 'post' : block.type === 'tiktok' ? 'clip' : 'image'
   function add() {
     if (social) {
       const network = ['Instagram', 'Youtube', 'TikTok', 'Twitter', 'Facebook', 'Linkedin'].find(
@@ -538,7 +546,8 @@ function ItemList({ block, setItems, pickMedia }) {
           <div className="ds-item" key={index}>
             <div className="ds-row">
               <strong>
-                {social ? 'Link' : 'Image'} {index + 1}
+                {social ? 'Link' : block.type === 'instagram' ? 'Post' : block.type === 'tiktok' ? 'Clip' : 'Image'}{' '}
+                {index + 1}
               </strong>
               <Tool icon={ArrowUp} label={`Move ${name} up`} disabled={!index} onClick={() => move(-1)} />
               <Tool
@@ -575,7 +584,9 @@ function ItemList({ block, setItems, pickMedia }) {
                   value={item.image}
                   change={(image) => update({ image })}
                 />
-                <Field label="Caption" value={item.title} change={(title) => update({ title })} />
+                {block.type !== 'tiktok' && (
+                  <Field label="Caption" value={item.title} change={(title) => update({ title })} />
+                )}
               </>
             )}
             <Field label="URL" value={item.url} placeholder="https://" change={(url) => update({ url })} />
@@ -671,7 +682,13 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
     change: (value) => update({ [key]: value }, key),
   })
   const isProfile = type === 'profile'
-  const urlLabel = { video: 'YouTube URL', rss: 'Feed URL', file: 'File URL' }
+  const urlLabel = {
+    video: 'YouTube URL',
+    rss: 'Feed URL',
+    file: 'File URL',
+    tiktok: 'Profile URL',
+    song: 'Spotify or SoundCloud URL',
+  }
   return (
     <>
       <div className="ds-actions">
@@ -709,7 +726,16 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
             />
           )}
           {isProfile && <ProfileFields {...{ block, update, pickMedia, layout }} />}
-          {'title' in defaults && <Field label={isProfile ? 'Name' : 'Title'} {...field('title')} />}
+          {'title' in defaults && (
+            <Field label={isProfile ? 'Name' : type === 'song' ? 'Song' : 'Title'} {...field('title')} />
+          )}
+          {type === 'song' && <Field label="Artist" {...field('artist')} />}
+          {type === 'tiktok' && (
+            <>
+              <Field label="Handle" placeholder="@name" {...field('handle')} />
+              <Field label="Detail" placeholder="236K followers" {...field('detail')} />
+            </>
+          )}
           {type === 'contact' && (
             <>
               <Choices
@@ -752,10 +778,30 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
             />
           )}
           {type === 'rss' && (
-            <p className="ds-note">
-              Use an HTTPS RSS or Atom feed that allows browser access (CORS). If the source blocks access,
-              visitors see a link to the feed instead.
-            </p>
+            <>
+              <Choices
+                label="Feed style"
+                options={[
+                  ['rows', 'Rows'],
+                  ['cards', 'Cards'],
+                  ['buttons', 'Buttons'],
+                ]}
+                {...field('layout', 'rows')}
+              />
+              <Choices
+                label="Posts"
+                options={[
+                  [3, '3'],
+                  [5, '5'],
+                  [8, '8'],
+                ]}
+                {...field('count', 5)}
+              />
+              <p className="ds-note">
+                Paste an https RSS or Atom link. Rows are text links, cards add a short excerpt and a button, and
+                buttons turn each post into a link.
+              </p>
+            </>
           )}
           {type === 'link' && <IconPicker {...field('icon')} />}
           {['link', 'file'].includes(type) && (
@@ -770,12 +816,91 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
               change={(arrow) => update(arrow ? { arrow, showArrow: true } : { showArrow: false })}
             />
           )}
-          {['image', 'link', 'post'].includes(type) && (
+          {['image', 'link', 'post', 'song'].includes(type) && (
             <MediaField
-              label={type === 'link' ? 'Thumbnail' : 'Image'}
+              label={type === 'link' ? 'Thumbnail' : type === 'song' ? 'Artwork' : 'Image'}
               pickMedia={pickMedia}
               {...field('image')}
             />
+          )}
+          {type === 'post' && (
+            <>
+              <Choices
+                label="Layout"
+                options={[
+                  ['simple', 'Simple'],
+                  ['card', 'Card'],
+                  ['polaroid', 'Polaroid'],
+                  ['bleed', 'Full bleed'],
+                ]}
+                {...field('layout', 'simple')}
+              />
+              {['card', 'bleed'].includes(block.layout) && (
+                <>
+                  <Choices
+                    label="Corners"
+                    options={[
+                      ['rounded', 'Rounded'],
+                      ['square', 'Square'],
+                    ]}
+                    {...field('shape', 'rounded')}
+                  />
+                  {block.shape !== 'square' && <Range label="Corner radius" max={40} {...field('radius', 16)} />}
+                </>
+              )}
+            </>
+          )}
+          {type === 'video' && (
+            <>
+              <Choices
+                label="Style"
+                value={block.style || 'embed'}
+                options={[
+                  ['embed', 'Player'],
+                  ['button', 'Button'],
+                  ['thumbnail', 'Thumbnail'],
+                ]}
+                change={(style) => update({ style }, 'style')}
+              />
+              {block.style === 'thumbnail' && (
+                <>
+                  <MediaField label="Poster" pickMedia={pickMedia} {...field('image')} />
+                  <p className="ds-note">A YouTube link supplies its own preview until you choose a poster.</p>
+                </>
+              )}
+            </>
+          )}
+          {type === 'song' && (
+            <>
+              <Choices
+                label="Style"
+                options={[
+                  ['card', 'Card'],
+                  ['player', 'Player'],
+                ]}
+                {...field('style', 'card')}
+              />
+              <p className="ds-note">
+                Paste a Spotify or SoundCloud link. Card shows the artwork and service. Player embeds the track.
+              </p>
+            </>
+          )}
+          {type === 'instagram' && (
+            <>
+              <Choices
+                label="Columns"
+                options={[
+                  [2, '2'],
+                  [3, '3'],
+                  [4, '4'],
+                ]}
+                {...field('columns', 3)}
+              />
+              <p className="ds-note">Each photo is one post. Add a link if it should open that post.</p>
+            </>
+          )}
+          {type === 'tiktok' && (
+            <p className="ds-note">The first three photos fan out in the card. The profile link is the Follow button.</p>
           )}
           {type === 'gallery' && (
             <>
