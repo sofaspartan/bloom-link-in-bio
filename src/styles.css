@@ -1201,9 +1201,45 @@ body:has(dialog[open]) {
   color: var(--ink);
 }
 .auth {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   min-height: 100dvh;
   padding: 30px 16px;
   text-align: left;
+  background:
+    radial-gradient(ellipse 30% 36% at 50% 47%, #f4f1fb 0%, transparent 70%),
+    radial-gradient(circle at 108% -6%, #8d68ee 0%, transparent 36%),
+    radial-gradient(circle at -8% 108%, #8460e8 0%, transparent 34%),
+    #d8caf6;
+}
+.auth::before,
+.auth::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  background: url('/bloom.svg') center / contain no-repeat;
+  mix-blend-mode: multiply;
+  filter: blur(1.5px);
+  -webkit-mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 30%, transparent 70%);
+}
+.auth::before {
+  width: min(680px, 90vw);
+  aspect-ratio: 1;
+  top: -24%;
+  right: -20%;
+  opacity: 0.72;
+  transform: rotate(18deg);
+}
+.auth::after {
+  width: min(520px, 72vw);
+  aspect-ratio: 1;
+  bottom: -26%;
+  left: -22%;
+  opacity: 0.62;
+  transform: rotate(-24deg);
 }
 .auth-panel,
 .account-box {
@@ -1212,6 +1248,13 @@ body:has(dialog[open]) {
   padding: 32px;
   box-shadow: var(--shadow);
   width: min(100%, 430px);
+}
+.auth-panel {
+  position: relative;
+  z-index: 1;
+  box-shadow:
+    0 24px 56px #4a2ec01c,
+    0 2px 8px #25204010;
 }
 .auth-panel h1 {
   margin: 28px 0 10px;
