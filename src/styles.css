@@ -160,6 +160,8 @@ h2 {
   padding-inline: var(--page-margin);
 }
 .top {
+  position: relative;
+  z-index: 5;
   background: #fff;
   box-shadow: 0 1px 5px #20233705;
 }
@@ -298,8 +300,51 @@ h2 {
   margin-left: auto;
   color: var(--purple);
 }
+#root:has(> .gallery) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: #d8caf6;
+}
 .gallery {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
   padding-block: 42px 52px;
+  background:
+    radial-gradient(ellipse 34% 28% at 50% 12%, #f6f3fc 0%, transparent 72%),
+    radial-gradient(circle at 112% -8%, #8d68ee 0%, transparent 34%),
+    radial-gradient(circle at -10% 108%, #8460e8 0%, transparent 32%),
+    #d8caf6;
+  background-attachment: fixed;
+}
+.gallery::before,
+.gallery::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  background: url('/bloom.svg') center / contain no-repeat;
+  mix-blend-mode: multiply;
+  filter: blur(26px);
+  -webkit-mask-image: radial-gradient(circle, #000 34%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 34%, transparent 72%);
+}
+.gallery::before {
+  width: min(720px, 92vw);
+  aspect-ratio: 1;
+  top: -12%;
+  right: -18%;
+  opacity: 0.7;
+  transform: rotate(18deg);
+}
+.gallery::after {
+  width: min(560px, 78vw);
+  aspect-ratio: 1;
+  bottom: -22%;
+  left: -20%;
+  opacity: 0.58;
+  transform: rotate(-24deg);
 }
 .headline {
   justify-content: space-between;
@@ -650,8 +695,8 @@ h2 {
   background: #fff;
   min-width: 0;
   box-shadow:
-    0 3px 10px #18112f06,
-    0 1px 3px #18112f08;
+    0 14px 34px #4a2ec014,
+    0 1px 3px #18112f0c;
   border-radius: 18px;
 }
 .thumbnail {
@@ -1271,13 +1316,12 @@ body:has(dialog[open]) {
 .auth-options button:last-child {
   color: var(--muted);
 }
-.account {
-  max-width: calc(700px + 2 * var(--page-margin));
-  margin-inline: auto;
-}
 .account-box {
   margin-bottom: 22px;
   width: 100%;
+  box-shadow:
+    0 16px 40px #4a2ec012,
+    0 1px 4px #2520400c;
 }
 .account-box > .btn {
   align-self: start;
