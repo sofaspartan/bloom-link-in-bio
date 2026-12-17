@@ -82,7 +82,7 @@ export function Menu({ label, trigger, options, buttonClass = 'icon-btn', align 
       </button>
       {open && (
         <div className={`menu-panel ${align}`} ref={panel}>
-          {options.filter(Boolean).map(([text, Icon, fn, cls, active]) => (
+          {options.filter(Boolean).map(([text, Icon, fn, cls, active, detail]) => (
             <button
               key={text}
               type="button"
@@ -94,7 +94,14 @@ export function Menu({ label, trigger, options, buttonClass = 'icon-btn', align 
               }}
             >
               {Icon && <Icon size={17} />}
-              {text}
+              {detail ? (
+                <span className="menu-choice">
+                  <span>{text}</span>
+                  <small>{detail}</small>
+                </span>
+              ) : (
+                text
+              )}
               {active && <Check size={16} className="check" />}
             </button>
           ))}
