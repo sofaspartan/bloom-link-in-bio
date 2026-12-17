@@ -32,6 +32,25 @@ const asset = (v) => {
   }
 }
 const coverPhoto = (block) => block?.type === 'profile' && block.withCover && asset(block.cover)
+function youtubeId(url) {
+  return str(url).match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed)\/)([\w-]{11})/)?.[1]
+}
+function spotifyEmbed(url) {
+  const match = str(url).match(/open\.spotify\.com\/(?:embed\/)?(track|album|playlist|episode|show|artist)\/([\w]+)/)
+  return match ? `https://open.spotify.com/embed/${match[1]}/${match[2]}` : undefined
+}
+function soundcloudEmbed(url) {
+  const value = str(url).trim()
+  if (/w\.soundcloud\.com\/player\/?\?/.test(value)) return value
+  if (!/soundcloud\.com\/[^/?#\s]+\/[^/?#\s]+/.test(value)) return
+  return `https://w.soundcloud.com/player/?url=${encodeURIComponent(value)}&color=%236941e9&auto_play=false&hide_related=true&show_comments=false&show_user=true&show_reposts=false&show_teaser=false`
+}
+function songService(url) {
+  if (/soundcloud\.com/i.test(url)) return 'SoundCloud'
+  if (/music\.apple\.com/i.test(url)) return 'Apple'
+  if (/spotify\.com/i.test(url) || !str(url).trim()) return 'Spotify'
+  return 'Music'
+}
 
 function ButtonArrow({ block }) {
   if (block.showArrow === false) return <span />
@@ -295,32 +314,162 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
           {title && <h2>{title}</h2>} <p>{description}</p>
         </section>
       )
-    case 'post':
+    case 'post': {
+      const layout = ['card', 'polaroid', 'bleed'].includes(b.layout) ? b.layout : 'simple'
+      const shaped = layout === 'card' || layout === 'bleed'
+      const radius = !shaped
+        ? undefined
+        : b.shape === 'square'
+          ? '0px'
+          : `${Math.min(40, Math.max(0, +(b.radius ?? 16))) / 16}em`
       return (
-        <Anchor className="bio-post" url={url}>
+        <Anchor
+          className="bio-post"
+          data-layout={layout}
+          url={url}
+          style={shaped ? { '--post-radius': radius } : undefined}
+        >
           {image && <img src={image} alt="" />}
           <section>
-            <h2>{title}</h2> <p>{description}</p>
+            <h2>{title}</h2>
+            {description && <p>{description}</p>}
           </section>
           <ArrowUpRight />
         </Anchor>
       )
+    }
     case 'rss':
       return <Feed title={title} url={url} staticView={staticView} />
     case 'video': {
-      const key = url.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|embed)\/)([\w-]{11})/)?.[1]
-      return key && !staticView ? (
-        <iframe
-          title={title || 'YouTube video'}
-          loading="lazy"
-          src={`https://www.youtube-nocookie.com/embed/${key}`}
-          allowFullScreen
-        />
-      ) : (
+      const key = youtubeId(url)
+      const style = b.style || 'embed'
+      const poster = asset(b.image) || (key ? `https://i.ytimg.com/vi/${key}/hqdefault.jpg` : '')
+      if (style === 'thumbnail') {
+        return (
+          <Anchor className="bio-thumb" url={url}>
+            <span>
+              {poster ? <img src={poster} alt="" /> : null}
+              <Play />
+            </span>
+            {title && <strong>{title}</strong>}
+          </Anchor>
+        )
+      }
+      return style === 'button' || !key || staticView ? (
         <Anchor className="bio-link" url={url}>
           <Play />
           {title || 'Video'}
           <ArrowUpRight />
+        </Anchor>
+      ) : (
+        <iframe
+          title={title || 'YouTube video'}
+          loading="lazy"
+          src={`https://www.youtube-nocookie.com/embed/${key}`}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allowFullScreen
+        />
+      )
+    }
+    case 'instagram': {
+      const photos = items.filter((item) => asset(item.image))
+      if (!photos.length) {
+        return editing ? (
+          <div className="bio-placeholder">
+            <BioIcon name="Instagram" /> Add posts
+          </div>
+        ) : null
+      }
+      return (
+        <section className="bio-ig">
+          {title && (
+            <header>
+              <BioIcon name="Instagram" />
+              <span>{title}</span>
+            </header>
+          )}
+          <div className="bio-ig-grid" style={{ '--columns': Math.min(4, Math.max(2, +b.columns || 3)) }}>
+            {photos.map((item, index) => (
+              <Anchor key={index} url={item.url || item.image}>
+                <img src={asset(item.image)} alt={str(item.title)} />
+              </Anchor>
+            ))}
+          </div>
+        </section>
+      )
+    }
+    case 'tiktok': {
+      const shots = items.filter((item) => asset(item.image)).slice(0, 3)
+      return (
+        <section className="bio-tiktok">
+          <header>
+            <BioIcon name="TikTok" />
+            <span>{title || 'TikTok'}</span>
+          </header>
+          {shots.length ? (
+            <div className="bio-tiktok-stage" data-count={shots.length}>
+              {shots.map((item, index) => (
+                <Anchor key={index} url={item.url || url}>
+                  <img src={asset(item.image)} alt="" />
+                </Anchor>
+              ))}
+            </div>
+          ) : (
+            editing && (
+              <div className="bio-placeholder">
+                <BioIcon name="TikTok" /> Add clips
+              </div>
+            )
+          )}
+          <footer>
+            {shots[0] ? (
+              <img className="bio-tiktok-avatar" src={asset(shots[0].image)} alt="" />
+            ) : (
+              <span className="bio-tiktok-avatar">
+                <BioIcon name="TikTok" />
+              </span>
+            )}
+            <div>
+              {str(b.handle) && <strong>{str(b.handle)}</strong>}
+              {str(b.detail) && <small>{str(b.detail)}</small>}
+            </div>
+            <Anchor className="bio-tiktok-follow" url={url}>
+              Follow
+            </Anchor>
+          </footer>
+        </section>
+      )
+    }
+    case 'song': {
+      const service = songService(url)
+      const embed = service === 'SoundCloud' ? soundcloudEmbed(url) : service === 'Spotify' ? spotifyEmbed(url) : undefined
+      if (b.style === 'player' && embed && !staticView) {
+        return (
+          <iframe
+            className="bio-embed"
+            data-kind={service === 'Spotify' ? 'spotify' : 'soundcloud'}
+            title={title || service}
+            loading="lazy"
+            src={embed}
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          />
+        )
+      }
+      return (
+        <Anchor className="bio-song" url={url}>
+          {image ? <img src={image} alt="" /> : (
+            <span className="bio-song-art">
+              <BioIcon name={service} size="2.2em" />
+            </span>
+          )}
+          <strong>{title || 'Song'}</strong>
+          {str(b.artist) && <em>{str(b.artist)}</em>}
+          <footer>
+            <BioIcon name={service} />
+            <span>{service === 'Music' ? 'Listen' : service}</span>
+            <ArrowUpRight />
+          </footer>
         </Anchor>
       )
     }

@@ -354,7 +354,7 @@
 .ds-card:is(.ds-image, .ds-gallery, .ds-video, .ds-file) svg:first-child {
   color: #307889;
 }
-.ds-card:is(.ds-experience, .ds-post, .ds-rss) svg:first-child {
+.ds-card:is(.ds-experience, .ds-post, .ds-instagram, .ds-tiktok, .ds-song, .ds-rss) svg:first-child {
   color: #b45337;
 }
 .ds-card:is(.ds-spacer, .ds-divider) svg:first-child {
@@ -785,6 +785,13 @@
   border-radius: 11px;
   gap: 4px;
   background: var(--soft);
+}
+.ds-choices[data-count='4'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.ds-choices[data-count='4'] button {
+  width: 100%;
 }
 .ds-choices button {
   color: var(--muted);

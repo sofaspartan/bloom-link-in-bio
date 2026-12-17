@@ -303,3 +303,302 @@
 .bio-feed > :first-child {
   font-weight: 650;
 }
+.bio-post[data-layout='card'] {
+  padding: 0.65em;
+  border-radius: var(--post-radius, 1em);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.bio-post[data-layout='polaroid'] {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65em;
+  padding: 0.5em 0.5em 0.72em;
+  border-radius: 0.28em;
+  background: color-mix(in srgb, var(--bio-bg) 84%, white);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, currentColor 8%, transparent),
+    0 0.45em 1.15em color-mix(in srgb, currentColor 12%, transparent);
+}
+.bio-post[data-layout='polaroid'] img {
+  flex: 1 0 100%;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 0.1em;
+}
+.bio-post[data-layout='polaroid'] section {
+  flex: 1;
+  min-width: 0;
+}
+.bio-post[data-layout='bleed'] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  min-height: 11.5em;
+  padding: 0.95em;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--post-radius, 1em);
+  background: #2a2a34;
+  color: white;
+}
+.bio-post[data-layout='bleed'] img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+.bio-post[data-layout='bleed']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(#00000055, #000000c4);
+}
+.bio-post[data-layout='bleed'] section,
+.bio-post[data-layout='bleed'] > svg {
+  position: relative;
+  z-index: 2;
+}
+.bio-post[data-layout='bleed'] p,
+.bio-post[data-layout='bleed'] > svg {
+  color: #ffffffd4;
+}
+.bio-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: var(--unit-pack, center);
+  gap: 0.55em;
+  color: inherit;
+}
+.bio-thumb > span {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: min(var(--bio-radius), 0.9em);
+  background: #1c1c28;
+}
+.bio-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bio-thumb svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2.7em;
+  height: 2.7em;
+  padding: 0.68em;
+  border-radius: 50%;
+  background: #fff;
+  color: #1c1c28;
+  box-shadow: 0 0.35em 1em #00000047;
+  transform: translate(-50%, -50%);
+}
+.bio-thumb strong {
+  font-size: 0.98em;
+  font-weight: 680;
+}
+.bio-ig {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+.bio-ig header {
+  display: flex;
+  align-items: center;
+  justify-content: var(--unit-pack, center);
+  gap: 0.4em;
+  font-weight: 720;
+}
+.bio-ig-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  gap: 0.14em;
+}
+.bio-ig-grid > * {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.bio-ig-grid img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bio-tiktok {
+  overflow: hidden;
+  padding: 0.85em 0.8em 0.75em;
+  border-radius: min(var(--bio-radius), 1.15em);
+  background: color-mix(in srgb, var(--bio-bg) 76%, white);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, currentColor 10%, transparent),
+    0 0.4em 1.1em color-mix(in srgb, currentColor 8%, transparent);
+}
+.bio-tiktok header {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  font-weight: 750;
+}
+.bio-tiktok .bio-placeholder {
+  margin: 0.75em 0;
+}
+.bio-tiktok-stage {
+  position: relative;
+  height: 8.8em;
+  margin: 0.8em 0.15em 0.85em;
+}
+.bio-tiktok-stage > * {
+  position: absolute;
+  top: 50%;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.45em;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: 0 0.4em 0.9em #00000038;
+}
+.bio-tiktok-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.bio-tiktok-stage[data-count='1'] > * {
+  left: 50%;
+  width: 52%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}
+.bio-tiktok-stage[data-count='2'] > :first-child,
+.bio-tiktok-stage[data-count='2'] > :last-child {
+  width: 42%;
+  height: 86%;
+}
+.bio-tiktok-stage[data-count='2'] > :first-child {
+  left: 8%;
+  transform: translateY(-50%) rotate(-7deg);
+}
+.bio-tiktok-stage[data-count='2'] > :last-child {
+  right: 8%;
+  transform: translateY(-50%) rotate(7deg);
+}
+.bio-tiktok-stage[data-count='3'] > :nth-child(1),
+.bio-tiktok-stage[data-count='3'] > :nth-child(3) {
+  width: 36%;
+  height: 76%;
+}
+.bio-tiktok-stage[data-count='3'] > :nth-child(1) {
+  left: 1%;
+  transform: translateY(-50%) rotate(-9deg);
+}
+.bio-tiktok-stage[data-count='3'] > :nth-child(2) {
+  left: 50%;
+  z-index: 1;
+  width: 44%;
+  height: 100%;
+  transform: translate(-50%, -50%);
+}
+.bio-tiktok-stage[data-count='3'] > :nth-child(3) {
+  right: 1%;
+  transform: translateY(-50%) rotate(9deg);
+}
+.bio-tiktok footer {
+  display: flex;
+  align-items: center;
+  gap: 0.65em;
+}
+.bio-tiktok-avatar {
+  width: 2.35em;
+  height: 2.35em;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.bio-tiktok footer div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+  line-height: 1.25;
+}
+.bio-tiktok footer small {
+  font-size: 0.8em;
+  opacity: 0.65;
+}
+.bio-tiktok-follow {
+  margin-left: auto;
+  padding: 0.42em 0.9em;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.bio-song {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.12em;
+  padding: 0.7em 0.7em 0.55em;
+  border-radius: min(var(--bio-radius), 1.05em);
+  background: var(--bio-btn);
+  color: var(--bio-label);
+  text-align: left;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--bio-label) 16%, transparent);
+}
+.bio-song img,
+.bio-song-art {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 0.5em;
+  border-radius: 0.55em;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bio-label) 16%, transparent);
+}
+.bio-song strong {
+  font-size: 1.05em;
+  font-weight: 740;
+}
+.bio-song em {
+  font-style: normal;
+  font-size: 0.92em;
+  opacity: 0.78;
+}
+.bio-song footer {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-top: 0.55em;
+  padding-top: 0.55em;
+  border-top: 1px solid color-mix(in srgb, var(--bio-label) 24%, transparent);
+  font-size: 0.92em;
+  font-weight: 680;
+}
+.bio-song footer svg:last-child {
+  margin-left: auto;
+}
+.bio iframe.bio-embed {
+  aspect-ratio: auto;
+}
+.bio-embed[data-kind='spotify'] {
+  height: 152px;
+}
+.bio-embed[data-kind='soundcloud'] {
+  height: 166px;
+}
