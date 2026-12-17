@@ -93,7 +93,7 @@ const library = {
   instagram: ['Instagram', FaInstagram, { title: 'Instagram', items: [], columns: 3 }],
   tiktok: ['TikTok', FaTiktok, { title: 'TikTok', handle: '@name', detail: '', url: '', items: [] }],
   song: ['Song', FaSpotify, { title: 'Song', artist: 'Artist', url: '', image: '', style: 'card' }],
-  rss: ['RSS feed', Rss, { title: 'Latest posts', url: '' }],
+  rss: ['RSS feed', Rss, { title: 'Latest posts', url: '', layout: 'rows', count: 5 }],
   divider: ['Divider', Minus, {}],
   spacer: ['Spacer', MoveVertical, { height: 24 }],
 }
@@ -778,10 +778,30 @@ function BlockPanel({ block, update, pickMedia, actions, index, count, pageRadiu
             />
           )}
           {type === 'rss' && (
-            <p className="ds-note">
-              Use an HTTPS RSS or Atom feed that allows browser access (CORS). If the source blocks access,
-              visitors see a link to the feed instead.
-            </p>
+            <>
+              <Choices
+                label="Feed style"
+                options={[
+                  ['rows', 'Rows'],
+                  ['cards', 'Cards'],
+                  ['buttons', 'Buttons'],
+                ]}
+                {...field('layout', 'rows')}
+              />
+              <Choices
+                label="Posts"
+                options={[
+                  [3, '3'],
+                  [5, '5'],
+                  [8, '8'],
+                ]}
+                {...field('count', 5)}
+              />
+              <p className="ds-note">
+                Paste an https RSS or Atom link. Rows are text links, cards add a short excerpt and a button, and
+                buttons turn each post into a link.
+              </p>
+            </>
           )}
           {type === 'link' && <IconPicker {...field('icon')} />}
           {['link', 'file'].includes(type) && (

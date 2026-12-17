@@ -79,49 +79,81 @@ function Anchor({ url, children, ...props }) {
     <div {...props}>{children}</div>
   )
 }
-function Feed({ url, title, staticView }) {
-  const [posts, set] = useState([])
+function Feed({ url, title, layout, count, staticView, editing }) {
+  const dest = href(url)
+  const [posts, setPosts] = useState([])
+  const [status, setStatus] = useState('idle')
+  const mode = ['cards', 'buttons'].includes(layout) ? layout : 'rows'
+  const shown = posts.slice(0, Math.min(8, Math.max(1, +count || 5)))
   useEffect(() => {
-    set([])
-    if (!url || staticView || !url.startsWith('https://')) return
+    setPosts([])
+    if (!dest || staticView || !dest.startsWith('https://')) {
+      setStatus('idle')
+      return
+    }
     const controller = new AbortController()
+    setStatus('loading')
     const timer = setTimeout(async () => {
-      try {
-        const result = await fetch(url, {
-          signal: controller.signal,
-          credentials: 'omit',
-          referrerPolicy: 'no-referrer',
-        })
-        if (!result.ok) return
-        const xml = new DOMParser().parseFromString(await result.text(), 'text/xml')
-        set(
-          [...xml.querySelectorAll('item,entry')].slice(0, 5).map((item) => {
-            const link = item.querySelector('link')
-            return {
-              title: item.querySelector('title')?.textContent,
-              url: link?.getAttribute('href') || link?.textContent,
-            }
-          }),
-        )
-      } catch {
-        /* Feeds that don't allow cross-origin reads keep their direct link. */
+      let attempt = 0
+      while (attempt < 2 && !controller.signal.aborted) {
+        try {
+          const result = await fetch(`/api/feed?url=${encodeURIComponent(dest)}`, { signal: controller.signal })
+          if (!result.ok) throw new Error()
+          const data = await result.json()
+          const next = Array.isArray(data.posts) ? data.posts : []
+          if (!controller.signal.aborted) {
+            setPosts(next)
+            setStatus(next.length ? 'ready' : 'error')
+          }
+          return
+        } catch {
+          attempt += 1
+          if (controller.signal.aborted || attempt > 1) {
+            if (!controller.signal.aborted) setStatus('error')
+            return
+          }
+        }
       }
-    }, 450)
+    }, 350)
     return () => {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [url, staticView])
+  }, [dest, staticView])
   return (
-    <section className="bio-feed">
-      <Anchor url={url}>
+    <section className="bio-feed" data-layout={mode}>
+      <header>
         <Rss size="1em" /> {title || 'RSS feed'}
-      </Anchor>
-      {posts.map((post, i) => (
-        <Anchor key={i} url={post.url}>
-          {post.title}
-        </Anchor>
-      ))}
+      </header>
+      {mode === 'buttons'
+        ? shown.map((post, index) => (
+            <Anchor className="bio-link" key={post.url || index} url={post.url}>
+              <Rss size="1.15em" />
+              <span>{post.title}</span>
+              <ArrowUpRight />
+            </Anchor>
+          ))
+        : mode === 'cards'
+          ? shown.map((post, index) => (
+              <article className="bio-feed-card" key={post.url || index}>
+                <div>
+                  {post.date && <small>{post.date}</small>}
+                  <strong>{post.title}</strong>
+                  {post.excerpt && <p>{post.excerpt}</p>}
+                </div>
+                <Anchor className="bio-feed-go" url={post.url}>
+                  Read <ArrowUpRight />
+                </Anchor>
+              </article>
+            ))
+          : shown.map((post, index) => (
+              <Anchor key={post.url || index} url={post.url}>
+                <span>{post.title}</span>
+                {post.date && <small>{post.date}</small>}
+              </Anchor>
+            ))}
+      {editing && status === 'loading' && <p className="bio-feed-note">Loading posts…</p>}
+      {editing && status === 'error' && <p className="bio-feed-note">This feed could not be read.</p>}
     </section>
   )
 }
@@ -339,7 +371,16 @@ function Block({ block: b, editing, staticView, reserveProfile = false }) {
       )
     }
     case 'rss':
-      return <Feed title={title} url={url} staticView={staticView} />
+      return (
+        <Feed
+          title={title}
+          url={url}
+          layout={b.layout}
+          count={b.count}
+          staticView={staticView}
+          editing={editing}
+        />
+      )
     case 'video': {
       const key = youtubeId(url)
       const style = b.style || 'embed'
