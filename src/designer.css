@@ -443,22 +443,26 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: clamp(18px, 4vh, 48px) 24px;
+  container-type: size;
   background-color: #f5f5f8;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='10' cy='10' r='1' fill='%23dfdfe7'/%3E%3C/svg%3E");
 }
 .ds-frame {
-  width: min(410px, 100%);
-  height: min(810px, 100%);
+  /* iPhone logical size, scaled down so a short canvas stays a phone. */
+  aspect-ratio: 390 / 844;
+  width: min(390px, 100cqw, calc(100cqh * 390 / 844));
+  height: auto;
   min-height: 0;
   padding: 10px;
-  border-radius: 40px;
+  border-radius: 48px;
   background: white;
   box-shadow:
-    0 16px 40px #25213f0c,
+    0 0 0 1px #e7e7ee,
+    0 18px 44px #25213f14,
     0 2px 8px #25213f0b;
 }
 .ds-scroll {
-  border-radius: 31px;
+  border-radius: 38px;
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
@@ -954,10 +958,12 @@
   padding: 0;
 }
 .ds-workspace[data-device='desktop'] .ds-frame {
+  aspect-ratio: auto;
   height: 100%;
   width: 100%;
   border-radius: 0;
   padding: 0;
+  box-shadow: none;
 }
 .ds-workspace[data-device='desktop'] .ds-scroll {
   border-radius: 0;
@@ -1146,10 +1152,12 @@
   }
   .ds-preview .ds-frame,
   .ds-preview .ds-scroll {
+    aspect-ratio: auto;
     width: 100%;
     height: 100%;
     padding: 0;
     border-radius: 0;
+    box-shadow: none;
   }
   .ds-editor .field,
   .ds-search input {
